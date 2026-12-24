@@ -12,6 +12,8 @@ import (
 
 const missingLimit = 3
 
+const waitingReason = "Waiting for the printer. Check that it's on and connected."
+
 // Poller copies CUPS job state into the jobs table. It only ticks while jobs are active.
 type Poller struct {
 	DB         *sql.DB
@@ -19,7 +21,9 @@ type Poller struct {
 	Hub        *Hub
 	Interval   time.Duration // default 2s
 	OnTerminal func()        // may be nil
-	Now        func() time.Time
+	// Reachable asks a printer whether it answers; nil assumes it does.
+	Reachable func(ctx context.Context, printerID string) bool
+	Now       func() time.Time
 
 	missing map[int64]int // job row id -> consecutive polls CUPS did not list it
 }
@@ -136,6 +140,9 @@ func (p *Poller) pollOnce(ctx context.Context) int {
 				remaining++
 				continue
 			}
+			if c.State == 5 {
+				state, reason = p.processing(ctx, a, c)
+			}
 		} else if p.missing[a.id]++; p.missing[a.id] >= missingLimit {
 			state, reason = "failed", "lost by print system"
 		}
@@ -172,6 +179,31 @@ func (p *Poller) pollOnce(ctx context.Context) int {
 		p.OnTerminal()
 	}
 	return remaining
+}
+
+// processing tells a job that prints from one CUPS keeps retrying because the printer is away:
+// CUPS calls both "processing". For the second it gives a message but no reason keyword, which
+// alone is no proof, so the printer is asked too.
+// shortcut: each printer that is off holds up a poll for as long as Reachable takes, ask side by
+// side if that shows with many printers.
+func (p *Poller) processing(ctx context.Context, a activeJob, c cups.CupsJob) (state, reason string) {
+	keyword, problem := false, false
+	for _, r := range c.PrinterReasons {
+		if r != "none" {
+			keyword = true
+			problem = problem || !strings.HasPrefix(r, "cups-") // cups-* is CUPS's own progress
+		}
+	}
+	if !keyword && c.Message != "" && p.Reachable != nil {
+		// Once waiting, wait for CUPS to get through: the printer may answer before CUPS retries.
+		if a.reason == waitingReason || !p.Reachable(ctx, a.queue) {
+			return "queued", waitingReason
+		}
+	}
+	if keyword && !problem {
+		return "printing", "" // the message can be left over from before the printer came back
+	}
+	return "printing", c.Message
 }
 
 // mapState turns a CUPS job into our state and reason; known=false for states we don't track.

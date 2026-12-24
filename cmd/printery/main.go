@@ -155,7 +155,13 @@ func run(cfg config.Config) error {
 	janitor := &files.Janitor{DB: d, Dir: uploadDir, Retention: cfg.FileRetention, Log: slog.Default()}
 	go janitor.Run(ctx, 10*time.Minute)
 	jobSvc := &jobs.Service{DB: d, Printers: printerSvc, Files: fileStore, Cups: cupsClient, Hub: hub}
-	poller := &jobs.Poller{DB: d, Lister: cups.IPPJobLister{Socket: cfg.CupsServer}, Hub: hub, Interval: 2 * time.Second}
+	poller := &jobs.Poller{DB: d, Lister: cups.IPPJobLister{Socket: cfg.CupsServer}, Hub: hub, Interval: 2 * time.Second,
+		Reachable: func(ctx context.Context, id string) bool {
+			ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			defer cancel()
+			_, err := printerSvc.Status(ctx, id)
+			return !errors.Is(err, ipp.ErrUnreachable)
+		}}
 	if cfg.FileRetention == 0 { // delete as soon as a job ends
 		jobSvc.OnTerminal, poller.OnTerminal = janitor.Trigger, janitor.Trigger
 	}

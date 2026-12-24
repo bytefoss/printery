@@ -184,6 +184,18 @@ func TestInside(t *testing.T) {
 
 ### Task 6: A printer that is switched off
 
+**Captured on GitHub, run 51674591982 (CUPS, job-state 5 in every row):**
+
+| Moment | `job-printer-state-reasons` | `job-printer-state-message` |
+|---|---|---|
+| Printing | `cups-waiting-for-job-completed` | "Printing." |
+| Printer off | `none` | "The printer may not exist or is unavailable at this time." |
+| Printer back, printing | `cups-waiting-for-job-completed` | the same old message |
+
+CUPS has no reason keyword for "printer off", only the absence of one next to a message. So the poller also
+asks the printer itself whether it answers. A real problem such as `media-empty-error` has a keyword and
+keeps the job "printing". Out of paper was not captured; its value comes from the IPP standard.
+
 **Files:** Modify `internal/cups/jobs.go`, `internal/jobs/poller.go`, `internal/jobs/poller_test.go`, `internal/jobs/integration_test.go`
 
 **Interfaces:**

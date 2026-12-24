@@ -84,6 +84,44 @@ func TestPollerStateTable(t *testing.T) {
 	}
 }
 
+// The attribute values are what CUPS 2.4 reported with a printer switched off and on again.
+func TestPollerPrinterUnreachable(t *testing.T) {
+	const waiting = "Waiting for the printer. Check that it's on and connected."
+	const gone = "The printer may not exist or is unavailable at this time."
+	e := newEnv(t)
+	j := submitOne(t, e)
+	l := &fakeLister{}
+	p := newPoller(e, l)
+	reachable := false
+	p.Reachable = func(_ context.Context, id string) bool { require.Equal(t, e.pid, id); return reachable }
+	step := func(msg, reason, wantState, wantReason string) {
+		t.Helper()
+		l.set(cups.CupsJob{ID: 101, Queue: e.pid, State: 5, Message: msg, PrinterReasons: []string{reason}})
+		require.Equal(t, 1, p.poll(context.Background()))
+		got := state(t, e, j.ID)
+		require.Equal(t, wantState, got.State)
+		require.Equal(t, wantReason, got.Reason)
+	}
+	step("", "none", "printing", "")
+	step(gone, "none", "queued", waiting)
+	reachable = true
+	step(gone, "none", "queued", waiting)                        // back on, but CUPS hasn't retried yet
+	step(gone, "cups-waiting-for-job-completed", "printing", "") // CUPS keeps the old message
+	step("Sending data", "none", "printing", "Sending data")
+}
+
+func TestPollerOutOfPaperStaysPrinting(t *testing.T) {
+	e := newEnv(t)
+	j := submitOne(t, e)
+	p := newPoller(e, &fakeLister{jobs: []cups.CupsJob{{ID: 101, Queue: e.pid, State: 5, Message: "Load paper",
+		PrinterReasons: []string{"cups-waiting-for-job-completed", "media-empty-error"}}}})
+	p.Reachable = func(context.Context, string) bool { return false }
+	require.Equal(t, 1, p.poll(context.Background()))
+	got := state(t, e, j.ID)
+	require.Equal(t, "printing", got.State)
+	require.Equal(t, "Load paper", got.Reason)
+}
+
 func TestPollerAbortedCarriesReason(t *testing.T) {
 	e := newEnv(t)
 	j := submitOne(t, e)

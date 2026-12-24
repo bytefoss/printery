@@ -4,6 +4,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -12,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/bytefoss/printery/internal/auth"
@@ -81,7 +81,8 @@ func TestSubmitToDoneAndPrinterDown(t *testing.T) {
 		Query: func(context.Context, string) (ipp.Capabilities, error) {
 			return ipp.Capabilities{MakeModel: "ippeve"}, nil
 		},
-		CupsPPDDir: t.TempDir(), PPDCacheDir: t.TempDir()}
+		QueryStatus: ipp.QueryStatus,
+		CupsPPDDir:  t.TempDir(), PPDCacheDir: t.TempDir()}
 	p, err := ps.Add(ctx, "Test", "ipp://localhost:8631/ipp/print")
 	require.NoError(t, err)
 
@@ -96,13 +97,17 @@ func TestSubmitToDoneAndPrinterDown(t *testing.T) {
 
 	hub := NewHub()
 	svc := &Service{DB: d, Printers: ps, Files: &files.Store{DB: d}, Cups: client, Hub: hub}
-	poller := &Poller{DB: d, Lister: logLister{t, cups.IPPJobLister{Socket: testSocket}}, Hub: hub, Interval: time.Second}
+	poller := &Poller{DB: d, Lister: cups.IPPJobLister{Socket: testSocket}, Hub: hub, Interval: time.Second,
+		Reachable: func(ctx context.Context, id string) bool {
+			_, err := ps.Status(ctx, id)
+			return !errors.Is(err, ipp.ErrUnreachable)
+		}}
 	go poller.Run(ctx)
 
 	u := auth.User{ID: 1, Username: "u", Role: "user"}
 	wait := func(id int64, d time.Duration, ok func(Job) bool) Job {
 		var j Job
-		assert.Eventually(t, func() bool { j, _ = getJob(ctx, svc.DB, id); return ok(j) }, d, 500*time.Millisecond, "job %d stuck in %q", id, j.State)
+		require.Eventually(t, func() bool { j, _ = getJob(ctx, svc.DB, id); return ok(j) }, d, 500*time.Millisecond, "job %d stuck in %q", id, j.State)
 		return j
 	}
 
@@ -114,26 +119,8 @@ func TestSubmitToDoneAndPrinterDown(t *testing.T) {
 	_, _ = pr.Process.Wait()
 	js, err = svc.Submit(ctx, u, p.ID, []string{"f1"}, Options{})
 	require.NoError(t, err)
-	j := wait(js[0].ID, 60*time.Second, func(j Job) bool {
-		return j.State == "failed" || (j.State == "queued" && j.Reason != "")
-	})
-	assert.NotEqual(t, "printing", j.State)
+	wait(js[0].ID, 60*time.Second, func(j Job) bool { return j.State == "queued" && j.Reason == waitingReason })
 
-	t.Log("printer back on")
 	startPrinter()
 	wait(js[0].ID, 90*time.Second, func(j Job) bool { return j.State == "done" })
-}
-
-// logLister is temporary: it shows what CUPS says while the printer is off.
-type logLister struct {
-	t *testing.T
-	l cups.JobLister
-}
-
-func (l logLister) Jobs(ctx context.Context) ([]cups.CupsJob, error) {
-	js, err := l.l.Jobs(ctx)
-	if ctx.Err() == nil {
-		l.t.Logf("CAPTURE %s %+v %v", time.Now().Format("15:04:05"), js, err)
-	}
-	return js, err
 }
