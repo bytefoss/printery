@@ -12,6 +12,7 @@ permissions:
   contents: read
 
 # One release at a time, so an older version can't finish last and take over "latest".
+# GitHub keeps only one release waiting: push version tags one by one.
 concurrency:
   group: release-${{ github.ref_type }}
   cancel-in-progress: false
@@ -36,19 +37,13 @@ jobs:
       VERSION: ${{ matrix.version }}
     steps:
       # Without this a tag like v1.2 would give the full image only the tag "full".
-      # And an older version would move "latest" and "full" back for everyone.
-      - name: the pushed tag must be a version, and the newest one
+      - name: the pushed tag must be a version
         if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
           REF_NAME: ${{ github.ref_name }}
-          REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
         run: |
           n='(0|[1-9][0-9]*)'
           [[ $REF_NAME =~ ^v$n\.$n\.$n(-[0-9A-Za-z.-]+)?$ ]] || { echo "$REF_NAME is not vX.Y.Z or vX.Y.Z-pre"; exit 1; }
-          tags=$(gh api --paginate "repos/$REPO/git/matching-refs/tags/v" -q '.[].ref | ltrimstr("refs/tags/")')
-          newest=$(grep -E "^v$n\.$n\.$n\$" <<< "$tags" | sort -V | tail -n 1) || true
-          if [[ $REF_NAME != *-* && $REF_NAME != "$newest" ]]; then echo "$REF_NAME is older than $newest"; exit 1; fi
       - &meta
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
@@ -95,6 +90,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # An older version would move "latest" and "full" back for everyone. The check is in this job so that
+      # re-running only a failed image job repeats it.
+      - name: the pushed version must be the newest
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh api --paginate "repos/$REPO/git/matching-refs/tags/v" -q '.[].ref | ltrimstr("refs/tags/")')
+          n='(0|[1-9][0-9]*)'
+          newest=$(grep -E "^v$n\.$n\.$n\$" <<< "$tags" | sort -V | tail -n 1) || true
+          if [[ $REF_NAME != *-* && $REF_NAME != "$newest" ]]; then echo "$REF_NAME is older than $newest"; exit 1; fi
       - name: log in to ghcr.io
         if: github.event_name == 'push' && github.ref_type == 'tag'
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
