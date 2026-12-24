@@ -1,0 +1,12 @@
+services:
+  test:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: test
+  # End-to-end check: docker compose -f docker-compose.test.yml run --rm smoke
+  smoke:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: smoke
