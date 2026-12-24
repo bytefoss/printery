@@ -1,0 +1,126 @@
+name: release
+
+# Only a pushed version tag logs in or publishes. Any other run is a dry run: same tests, builds and checks.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  # Checks the tag rules against written-out lists. The image job reuses the same metadata step.
+  tags:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { variant: runtime, version: v0.1.0, expected: 0.1.0 0.1 latest }
+          - { variant: full, version: v0.1.0, expected: 0.1.0-full 0.1-full full }
+          - { variant: runtime, version: v0.2.0-rc.1, expected: 0.2.0-rc.1 }
+          - { variant: full, version: v0.2.0-rc.1, expected: 0.2.0-rc.1-full }
+    env:
+      VERSION: ${{ matrix.version }}
+    steps:
+      # Without this a tag like v1.2 would give the full image only the tag "full".
+      - name: the pushed tag must be a version
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          n='(0|[1-9][0-9]*)'
+          [[ $REF_NAME =~ ^v$n\.$n\.$n(-[0-9A-Za-z.-]+)?$ ]] || { echo "$REF_NAME is not vX.Y.Z or vX.Y.Z-pre"; exit 1; }
+      - &meta
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: |
+            bytefoss/printery
+            ghcr.io/bytefoss/printery
+          # full: automatic latest would be plain "latest", so it is off; "full" is added by hand, without the suffix.
+          flavor: |
+            latest=${{ matrix.variant == 'full' && 'false' || 'auto' }}
+            suffix=${{ matrix.variant == 'full' && '-full' || '' }}
+          tags: |
+            type=semver,pattern={{version}},value=${{ env.VERSION }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.VERSION }}
+            type=raw,value=full,suffix=,enable=${{ matrix.variant == 'full' && !contains(env.VERSION, '-') }}
+      - name: compare with the expected tags
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+          EXPECTED: ${{ matrix.expected }}
+        run: |
+          for image in bytefoss/printery ghcr.io/bytefoss/printery; do
+            for tag in $EXPECTED; do echo "$image:$tag"; done
+          done | sort > expected
+          sort <<< "$TAGS" > actual
+          cat actual
+          diff expected actual
+
+  image:
+    needs: [test, tags]
+    runs-on: ubuntu-latest
+    # LibreOffice installs run emulated for arm64 and arm/v7
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      # one variant failing must not cancel the other halfway through its push
+      fail-fast: false
+      matrix:
+        variant: [runtime, full]
+    env:
+      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.0.0-dryrun' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: log in to ghcr.io
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: log in to Docker Hub
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - *meta
+      # Each image is removed after its check: the runner's disk is small. The build cache stays for the push.
+      - name: build and health check every platform
+        env:
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          for platform in linux/amd64 linux/arm64 linux/arm/v7; do
+            echo "::group::$platform"
+            docker buildx build --platform "$platform" --target "$VARIANT" -f docker/Dockerfile --load -t printery:check .
+            docker run -d --platform "$platform" --name printery-check printery:check
+            if ! timeout 120 sh -c 'until docker exec printery-check printery healthcheck; do sleep 2; done'; then
+              echo "::error::$VARIANT on $platform did not become healthy within 120 s"
+              docker logs printery-check
+              exit 1
+            fi
+            docker rm -f -v printery-check
+            docker rmi printery:check
+            echo "::endgroup::"
+          done
+      - name: build all platforms, and push for a version tag
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: ${{ matrix.variant }}
+          platforms: linux/amd64,linux/arm64,linux/arm/v7
+          push: ${{ github.event_name == 'push' && github.ref_type == 'tag' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
