@@ -4,8 +4,6 @@ name: release
 on:
   push:
     tags: ['v*']
-    # TEMPORARY, remove before merging: dry run on the branch, since a manual start needs this file on main.
-    branches: [ci/release]
   workflow_dispatch:
 
 permissions:
