@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# One release at a time, so an older version can't finish last and take over "latest".
+concurrency:
+  group: release-${{ github.ref_type }}
+  cancel-in-progress: false
+
 jobs:
   test:
     uses: ./.github/workflows/test.yml
@@ -31,13 +36,19 @@ jobs:
       VERSION: ${{ matrix.version }}
     steps:
       # Without this a tag like v1.2 would give the full image only the tag "full".
-      - name: the pushed tag must be a version
+      # And an older version would move "latest" and "full" back for everyone.
+      - name: the pushed tag must be a version, and the newest one
         if: github.event_name == 'push' && github.ref_type == 'tag'
         env:
           REF_NAME: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           n='(0|[1-9][0-9]*)'
           [[ $REF_NAME =~ ^v$n\.$n\.$n(-[0-9A-Za-z.-]+)?$ ]] || { echo "$REF_NAME is not vX.Y.Z or vX.Y.Z-pre"; exit 1; }
+          tags=$(gh api --paginate "repos/$REPO/git/matching-refs/tags/v" -q '.[].ref | ltrimstr("refs/tags/")')
+          newest=$(grep -E "^v$n\.$n\.$n\$" <<< "$tags" | sort -V | tail -n 1) || true
+          if [[ $REF_NAME != *-* && $REF_NAME != "$newest" ]]; then echo "$REF_NAME is older than $newest"; exit 1; fi
       - &meta
         id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
