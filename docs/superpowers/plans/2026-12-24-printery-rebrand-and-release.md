@@ -192,9 +192,10 @@ func TestInside(t *testing.T) {
 | Printer off | `none` | "The printer may not exist or is unavailable at this time." |
 | Printer back, printing | `cups-waiting-for-job-completed` | the same old message |
 
-CUPS has no reason keyword for "printer off", only the absence of one next to a message. So the poller also
-asks the printer itself whether it answers. A real problem such as `media-empty-error` has a keyword and
-keeps the job "printing". Out of paper was not captured; its value comes from the IPP standard.
+CUPS has no reason keyword for "printer off", and it keeps old ones such as `marker-supply-low-warning` from
+earlier jobs. So the printer's own answer decides: three polls in a row without one make the job "queued", one
+answer makes it "printing" again. CUPS's message is shown only with a keyword for a real problem, such as
+`media-empty-error`. Out of paper was not captured; its value comes from the IPP standard.
 
 **Files:** Modify `internal/cups/jobs.go`, `internal/jobs/poller.go`, `internal/jobs/poller_test.go`, `internal/jobs/integration_test.go`
 

@@ -12,6 +12,9 @@ import (
 
 const missingLimit = 3
 
+// awayLimit is how many polls in a row a printer must not answer; a busy one can miss a few.
+const awayLimit = 3
+
 const waitingReason = "Waiting for the printer. Check that it's on and connected."
 
 // Poller copies CUPS job state into the jobs table. It only ticks while jobs are active.
@@ -25,7 +28,8 @@ type Poller struct {
 	Reachable func(ctx context.Context, printerID string) bool
 	Now       func() time.Time
 
-	missing map[int64]int // job row id -> consecutive polls CUPS did not list it
+	missing map[int64]int  // job row id -> consecutive polls CUPS did not list it
+	away    map[string]int // printer id -> consecutive polls it did not answer
 }
 
 func (p *Poller) now() time.Time {
@@ -106,7 +110,7 @@ func (p *Poller) pollOnce(ctx context.Context) int {
 	}
 	rows.Close()
 	if len(act) == 0 {
-		p.missing = nil
+		p.missing, p.away = nil, nil
 		return 0
 	}
 	cj, err := p.Lister.Jobs(ctx)
@@ -129,6 +133,7 @@ func (p *Poller) pollOnce(ctx context.Context) int {
 	}
 	remaining, terminal := 0, false
 	seen := map[int64]bool{}
+	away := map[string]int{} // printers asked in this poll
 	for _, a := range act {
 		seen[a.id] = true
 		state, reason := a.state, a.reason
@@ -141,7 +146,15 @@ func (p *Poller) pollOnce(ctx context.Context) int {
 				continue
 			}
 			if c.State == 5 {
-				state, reason = p.processing(ctx, a, c)
+				// shortcut: a printer that is off holds up the poll while it is asked, ask side by
+				// side if that shows with many printers.
+				if _, asked := away[a.queue]; !asked && p.Reachable != nil {
+					away[a.queue] = 0
+					if !p.Reachable(ctx, a.queue) {
+						away[a.queue] = p.away[a.queue] + 1
+					}
+				}
+				state, reason = processing(c, away[a.queue] >= awayLimit)
 			}
 		} else if p.missing[a.id]++; p.missing[a.id] >= missingLimit {
 			state, reason = "failed", "lost by print system"
@@ -170,6 +183,7 @@ func (p *Poller) pollOnce(ctx context.Context) int {
 			delete(p.missing, a.id)
 		}
 	}
+	p.away = away
 	for id := range p.missing {
 		if !seen[id] {
 			delete(p.missing, id)
@@ -181,29 +195,19 @@ func (p *Poller) pollOnce(ctx context.Context) int {
 	return remaining
 }
 
-// processing tells a job that prints from one CUPS keeps retrying because the printer is away:
-// CUPS calls both "processing". For the second it gives a message but no reason keyword, which
-// alone is no proof, so the printer is asked too.
-// shortcut: each printer that is off holds up a poll for as long as Reachable takes, ask side by
-// side if that shows with many printers.
-func (p *Poller) processing(ctx context.Context, a activeJob, c cups.CupsJob) (state, reason string) {
-	keyword, problem := false, false
+// processing tells a job that prints from one whose printer is away. CUPS calls both "processing"
+// and has no reason keyword for the second, so the printer's own answer decides.
+func processing(c cups.CupsJob, away bool) (state, reason string) {
+	if away {
+		return "queued", waitingReason
+	}
 	for _, r := range c.PrinterReasons {
-		if r != "none" {
-			keyword = true
-			problem = problem || !strings.HasPrefix(r, "cups-") // cups-* is CUPS's own progress
+		// Only a real problem's message is worth showing. CUPS keeps others after they are over.
+		if r != "none" && !strings.HasPrefix(r, "cups-") && !strings.HasSuffix(r, "-warning") && !strings.HasSuffix(r, "-report") {
+			return "printing", c.Message
 		}
 	}
-	if !keyword && c.Message != "" && p.Reachable != nil {
-		// Once waiting, wait for CUPS to get through: the printer may answer before CUPS retries.
-		if a.reason == waitingReason || !p.Reachable(ctx, a.queue) {
-			return "queued", waitingReason
-		}
-	}
-	if keyword && !problem {
-		return "printing", "" // the message can be left over from before the printer came back
-	}
-	return "printing", c.Message
+	return "printing", ""
 }
 
 // mapState turns a CUPS job into our state and reason; known=false for states we don't track.

@@ -121,6 +121,15 @@ func TestSubmitToDoneAndPrinterDown(t *testing.T) {
 	require.NoError(t, err)
 	wait(js[0].ID, 60*time.Second, func(j Job) bool { return j.State == "queued" && j.Reason == waitingReason })
 
-	startPrinter()
+	pr = startPrinter()
 	wait(js[0].ID, 90*time.Second, func(j Job) bool { return j.State == "done" })
+
+	// Switched off halfway: ippeveprinter takes about ten seconds for a job.
+	js, err = svc.Submit(ctx, u, p.ID, []string{"f1"}, Options{})
+	require.NoError(t, err)
+	wait(js[0].ID, 30*time.Second, func(j Job) bool { return j.State == "printing" })
+	time.Sleep(3 * time.Second)
+	require.NoError(t, pr.Process.Kill())
+	_, _ = pr.Process.Wait()
+	wait(js[0].ID, 60*time.Second, func(j Job) bool { return j.State == "queued" && j.Reason == waitingReason })
 }
