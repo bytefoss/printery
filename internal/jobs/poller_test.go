@@ -105,8 +105,8 @@ func TestPollerPrinterUnreachable(t *testing.T) {
 				require.Equal(t, wantState, got.State)
 				require.Equal(t, wantReason, got.Reason)
 			}
-			step("printing", "") // a busy printer can miss a question or two
-			step("printing", "")
+			step("queued", "") // a busy printer can miss a question or two, so nothing changes yet
+			step("queued", "")
 			step("queued", "Waiting for the printer. Check that it's on and connected.")
 			reachable = true
 			step("printing", "") // not CUPS's leftover message

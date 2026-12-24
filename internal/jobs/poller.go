@@ -154,7 +154,11 @@ func (p *Poller) pollOnce(ctx context.Context) int {
 						away[a.queue] = p.away[a.queue] + 1
 					}
 				}
-				state, reason = processing(c, away[a.queue] >= awayLimit)
+				if n := away[a.queue]; n > 0 && n < awayLimit {
+					state, reason = a.state, a.reason // not certain yet: change nothing
+				} else {
+					state, reason = processing(c, n > 0)
+				}
 			}
 		} else if p.missing[a.id]++; p.missing[a.id] >= missingLimit {
 			state, reason = "failed", "lost by print system"
