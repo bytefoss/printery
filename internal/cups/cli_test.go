@@ -100,11 +100,13 @@ func TestJobFromAttributes(t *testing.T) {
 		"job-state":                 attr(6),
 		"job-state-reasons":         attr("printer-stopped", "job-hold-until-specified"),
 		"job-printer-state-message": attr("Out of paper"),
+		"job-printer-state-reasons": attr("media-empty-error"),
 		"job-printer-uri":           attr("ipp://localhost/printers/p_ab12cd34"),
 	})
 	require.True(t, ok)
 	require.Equal(t, CupsJob{ID: 17, Queue: "p_ab12cd34", State: 6,
-		Reasons: []string{"printer-stopped", "job-hold-until-specified"}, Message: "Out of paper"}, j)
+		Reasons: []string{"printer-stopped", "job-hold-until-specified"}, Message: "Out of paper",
+		PrinterReasons: []string{"media-empty-error"}}, j)
 
 	_, ok = jobFromAttributes(ipp.Attributes{"job-state": attr(9)})
 	require.False(t, ok)

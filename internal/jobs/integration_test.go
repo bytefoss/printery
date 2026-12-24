@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/bytefoss/printery/internal/auth"
@@ -57,9 +58,13 @@ func TestSubmitToDoneAndPrinterDown(t *testing.T) {
 	t.Cleanup(func() { cancel(); time.Sleep(time.Second) })
 	require.NoError(t, sup.Start(ctx))
 
-	pr := exec.Command("ippeveprinter", "-r", "off", "-p", "8631", "-f", "application/pdf", "Test Printer")
-	require.NoError(t, pr.Start())
-	t.Cleanup(func() { _ = pr.Process.Kill(); _ = pr.Wait() })
+	startPrinter := func() *exec.Cmd {
+		pr := exec.Command("ippeveprinter", "-r", "off", "-p", "8631", "-f", "application/pdf", "Test Printer")
+		require.NoError(t, pr.Start())
+		t.Cleanup(func() { _ = pr.Process.Kill(); _ = pr.Wait() })
+		return pr
+	}
+	pr := startPrinter()
 	require.Eventually(t, func() bool {
 		c, err := net.DialTimeout("tcp", "127.0.0.1:8631", time.Second)
 		if err == nil {
@@ -91,13 +96,13 @@ func TestSubmitToDoneAndPrinterDown(t *testing.T) {
 
 	hub := NewHub()
 	svc := &Service{DB: d, Printers: ps, Files: &files.Store{DB: d}, Cups: client, Hub: hub}
-	poller := &Poller{DB: d, Lister: cups.IPPJobLister{Socket: testSocket}, Hub: hub, Interval: time.Second}
+	poller := &Poller{DB: d, Lister: logLister{t, cups.IPPJobLister{Socket: testSocket}}, Hub: hub, Interval: time.Second}
 	go poller.Run(ctx)
 
 	u := auth.User{ID: 1, Username: "u", Role: "user"}
 	wait := func(id int64, d time.Duration, ok func(Job) bool) Job {
 		var j Job
-		require.Eventually(t, func() bool { j, _ = getJob(ctx, svc.DB, id); return ok(j) }, d, 500*time.Millisecond, "job %d stuck in %q", id, j.State)
+		assert.Eventually(t, func() bool { j, _ = getJob(ctx, svc.DB, id); return ok(j) }, d, 500*time.Millisecond, "job %d stuck in %q", id, j.State)
 		return j
 	}
 
@@ -112,5 +117,23 @@ func TestSubmitToDoneAndPrinterDown(t *testing.T) {
 	j := wait(js[0].ID, 60*time.Second, func(j Job) bool {
 		return j.State == "failed" || (j.State == "queued" && j.Reason != "")
 	})
-	require.NotEqual(t, "printing", j.State)
+	assert.NotEqual(t, "printing", j.State)
+
+	t.Log("printer back on")
+	startPrinter()
+	wait(js[0].ID, 90*time.Second, func(j Job) bool { return j.State == "done" })
+}
+
+// logLister is temporary: it shows what CUPS says while the printer is off.
+type logLister struct {
+	t *testing.T
+	l cups.JobLister
+}
+
+func (l logLister) Jobs(ctx context.Context) ([]cups.CupsJob, error) {
+	js, err := l.l.Jobs(ctx)
+	if ctx.Err() == nil {
+		l.t.Logf("CAPTURE %s %+v %v", time.Now().Format("15:04:05"), js, err)
+	}
+	return js, err
 }

@@ -15,6 +15,8 @@ type CupsJob struct {
 	State   int
 	Reasons []string
 	Message string
+	// PrinterReasons is what the printer reported for this job, such as why it can't be reached.
+	PrinterReasons []string
 }
 
 type JobLister interface {
@@ -50,7 +52,7 @@ func getJobsRequest() *ipp.Request {
 	req.OperationAttributes[ipp.AttributeWhichJobs] = ipp.JobStateFilterAll
 	req.OperationAttributes[ipp.AttributeMyJobs] = false
 	req.OperationAttributes[ipp.AttributeRequestedAttributes] = []string{
-		"job-id", "job-state", "job-state-reasons", "job-printer-state-message", "job-printer-uri"}
+		"job-id", "job-state", "job-state-reasons", "job-printer-state-message", "job-printer-state-reasons", "job-printer-uri"}
 	return req
 }
 
@@ -61,11 +63,8 @@ func jobFromAttributes(a ipp.Attributes) (CupsJob, bool) {
 	}
 	j := CupsJob{ID: id}
 	j.State, _ = intAttr(a, "job-state")
-	for _, v := range a["job-state-reasons"] {
-		if s, ok := v.Value.(string); ok {
-			j.Reasons = append(j.Reasons, s)
-		}
-	}
+	j.Reasons = stringsAttr(a, "job-state-reasons")
+	j.PrinterReasons = stringsAttr(a, "job-printer-state-reasons")
 	if v := a["job-printer-state-message"]; len(v) > 0 {
 		j.Message, _ = v[0].Value.(string)
 	}
@@ -74,6 +73,15 @@ func jobFromAttributes(a ipp.Attributes) (CupsJob, bool) {
 		j.Queue = uri[strings.LastIndex(uri, "/")+1:]
 	}
 	return j, true
+}
+
+func stringsAttr(a ipp.Attributes, name string) (out []string) {
+	for _, v := range a[name] {
+		if s, ok := v.Value.(string); ok {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func intAttr(a ipp.Attributes, name string) (int, bool) {
