@@ -1,0 +1,21 @@
+services:
+  printery:
+    image: printery:dev
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: runtime # or: full (adds LibreOffice for Office documents, much larger image)
+    network_mode: host # needed for mDNS printer discovery
+    restart: unless-stopped
+    volumes:
+      - ./data:/data
+    # environment:
+    #   PORT: "8080"
+    #   CUPS_PORT: "631"       # opened only while a printer is shared through AirPrint
+    #   TZ: "UTC"
+    #   MAX_UPLOAD_MB: "50"
+    #   FILE_RETENTION: "24h"   # 0 = delete when the job ends
+    #   CONVERT_TIMEOUT: "120s" # full image: longest one Office conversion may run
+    #   SESSION_DAYS: "30"
+    #   LOG_LEVEL: "info"
+    #   GOMEMLIMIT: "512MiB"   # on a 1 GB Pi: caps Go memory while reading huge PDFs
