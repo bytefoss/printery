@@ -1,0 +1,25 @@
+{
+  "name": "printery-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node -e \"const f=require('fs');for(const p of ['dist/assets','dist/index.html'])f.rmSync(p,{recursive:true,force:true})\" && vite build",
+    "test": "vitest run",
+    "check": "svelte-check"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@sveltejs/vite-plugin-svelte": "^5.0.0",
+    "jsdom": "^26.0.0",
+    "svelte": "^5.0.0",
+    "svelte-check": "^4.0.0",
+    "typescript": "^5.6.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438"
+  }
+}
