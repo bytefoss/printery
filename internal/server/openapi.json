@@ -1,0 +1,412 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Printery",
+    "version": "1",
+    "description": "The REST API the web app itself uses. Sign in with the session cookie (the web app), or send a personal API token as `Authorization: Bearer printery_…` (create one under Account). Cookie requests that change something must send `X-Requested-With: printery`; token requests don't. Errors are `{\"error\": \"message\"}`."
+  },
+  "servers": [{ "url": "/" }],
+  "security": [{ "cookieAuth": [] }, { "bearerAuth": [] }],
+  "paths": {
+    "/api/v1/openapi.json": {
+      "get": { "summary": "This document", "security": [], "responses": { "200": { "description": "OpenAPI document" } } }
+    },
+    "/api/v1/setup/status": {
+      "get": {
+        "summary": "Whether the first admin still has to be created",
+        "security": [],
+        "responses": { "200": { "description": "Status", "content": { "application/json": { "schema": { "type": "object", "properties": { "needed": { "type": "boolean" } } } } } } }
+      }
+    },
+    "/api/v1/setup": {
+      "post": {
+        "summary": "Create the first admin (only while no user exists)",
+        "security": [],
+        "requestBody": { "$ref": "#/components/requestBodies/Credentials" },
+        "responses": { "201": { "$ref": "#/components/responses/Session" }, "400": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "summary": "Log in; sets the session cookie",
+        "security": [],
+        "requestBody": { "$ref": "#/components/requestBodies/Credentials" },
+        "responses": { "200": { "$ref": "#/components/responses/Session" }, "401": { "$ref": "#/components/responses/Error" }, "429": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": { "summary": "Log out this session", "responses": { "204": { "description": "Logged out" } } }
+    },
+    "/api/v1/me": {
+      "get": {
+        "summary": "The signed-in user, whether they skipped login on a trusted network, and their page quota",
+        "responses": { "200": { "description": "Me", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Me" } } } }, "401": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/me/password": {
+      "post": {
+        "summary": "Change your password; signs out your other sessions",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["current_password", "new_password"], "properties": { "current_password": { "type": "string" }, "new_password": { "type": "string", "minLength": 8 } } } } } },
+        "responses": { "204": { "description": "Changed" }, "400": { "$ref": "#/components/responses/Error" }, "403": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/tokens": {
+      "get": {
+        "summary": "Your API tokens (never the secrets)",
+        "responses": { "200": { "description": "Tokens", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Token" } } } } } }
+      },
+      "post": {
+        "summary": "Create an API token; the secret is in this response only",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "minLength": 1, "maxLength": 64 } } } } } },
+        "responses": {
+          "201": { "description": "Created", "content": { "application/json": { "schema": { "allOf": [{ "$ref": "#/components/schemas/Token" }, { "type": "object", "properties": { "token": { "type": "string", "example": "printery_…" } } }] } } } },
+          "400": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/tokens/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/IntID" }],
+      "delete": { "summary": "Revoke one of your tokens", "responses": { "204": { "description": "Revoked" }, "404": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/api/v1/users": {
+      "get": {
+        "summary": "All users (admin)",
+        "responses": { "200": { "description": "Users", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/UserRow" } } } } }, "403": { "$ref": "#/components/responses/Error" } }
+      },
+      "post": {
+        "summary": "Add a user (admin)",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["username", "password", "role"], "properties": { "username": { "type": "string" }, "password": { "type": "string", "minLength": 8 }, "role": { "enum": ["admin", "user"] }, "monthly_page_quota": { "type": ["integer", "null"], "minimum": 0 } } } } } },
+        "responses": { "201": { "$ref": "#/components/responses/UserRow" }, "400": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/users/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/IntID" }],
+      "patch": {
+        "summary": "Change a user's role, quota (null = no limit) or password (admin); absent fields stay as they are",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "role": { "enum": ["admin", "user"] }, "monthly_page_quota": { "type": ["integer", "null"], "minimum": 0 }, "password": { "type": "string", "minLength": 8 } } } } } },
+        "responses": { "200": { "$ref": "#/components/responses/UserRow" }, "400": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } }
+      },
+      "delete": {
+        "summary": "Delete a user (admin); their job history stays, their uploads are deleted",
+        "responses": { "204": { "description": "Deleted" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/discovery": {
+      "get": {
+        "summary": "Printers and scanners found on the network (admin). uri is empty for a device that only scans, scan_uri for one that only prints.",
+        "responses": { "200": { "description": "Found printers", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Found" } } } } } }
+      }
+    },
+    "/api/v1/printers": {
+      "get": { "summary": "Added printers", "responses": { "200": { "description": "Printers", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Printer" } } } } } } },
+      "post": {
+        "summary": "Add a printer by IPP URI, optionally with a vendor PPD (admin). 400 when it can't print driverless and no PPD was given.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["uri"], "properties": { "name": { "type": "string" }, "uri": { "type": "string", "example": "ipp://192.168.1.20/ipp/print" }, "scan_uri": { "type": "string", "description": "The device's scanner, as found by discovery. Without it the printer's host is asked." } } } }, "multipart/form-data": { "schema": { "type": "object", "required": ["uri", "ppd"], "description": "With a vendor PPD, for printers that can't print driverless.", "properties": { "name": { "type": "string" }, "uri": { "type": "string" }, "scan_uri": { "type": "string" }, "ppd": { "type": "string", "format": "binary" } } } } } },
+        "responses": { "200": { "description": "Already added; it has now gained its scanner" }, "201": { "description": "Added" }, "400": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }, "502": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/printers/probe": {
+      "post": {
+        "summary": "Look up a printer by IP or hostname before adding it (admin)",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["host"], "properties": { "host": { "type": "string" } } } } } },
+        "responses": { "200": { "description": "URI and capabilities" }, "502": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/printers/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "get": { "summary": "One printer, with its capabilities", "responses": { "200": { "description": "Printer" }, "404": { "$ref": "#/components/responses/Error" } } },
+      "patch": {
+        "summary": "Rename a printer (admin)",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } } } } },
+        "responses": { "204": { "description": "Renamed" }, "400": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" } }
+      },
+      "delete": { "summary": "Remove a printer (admin); its job history stays", "responses": { "204": { "description": "Removed" }, "404": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/api/v1/printers/{id}/status": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "get": {
+        "summary": "Live printer state, problems and ink levels; an unreachable printer reads as offline",
+        "responses": {
+          "200": { "description": "Status", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Status" } } } },
+          "404": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/printers/{id}/defaults": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "put": {
+        "summary": "Set the printer's default print options (admin); send null to clear. Page ranges can't be a default",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "oneOf": [{ "$ref": "#/components/schemas/Options" }, { "type": "null" }] } } } },
+        "responses": {
+          "200": { "description": "The printer" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/printers/{id}/test-page": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "post": {
+        "summary": "Print the built-in test page with the printer's defaults (admin)",
+        "responses": {
+          "201": { "description": "The created job" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/printers/{id}/ppd": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "post": {
+        "summary": "Use a vendor PPD driver for this printer (admin), as multipart field `ppd`, at most 4 MB",
+        "requestBody": { "required": true, "content": { "multipart/form-data": { "schema": { "type": "object", "properties": { "ppd": { "type": "string", "format": "binary" } } } } } },
+        "responses": { "200": { "description": "The printer" }, "400": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" } }
+      },
+      "delete": {
+        "summary": "Go back to the driverless (IPP Everywhere) driver (admin)",
+        "responses": { "200": { "description": "The printer" }, "400": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/printers/{id}/airprint": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "put": {
+        "summary": "Share a printer with iPhones, iPads and Macs on the local network, or stop (admin). 409 when the sharing port can't be opened.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["enabled"], "properties": { "enabled": { "type": "boolean" } } } } } },
+        "responses": { "200": { "description": "The printer", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Printer" } } } }, "400": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/printers/{id}/capabilities/refresh": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "post": { "summary": "Ask the printer for its options again", "responses": { "200": { "description": "Capabilities" }, "502": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/api/v1/scanners": {
+      "get": {
+        "summary": "Added scanners. A multifunction device has the same id here and under printers.",
+        "responses": { "200": { "description": "Scanners", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Scanner" } } } } } }
+      },
+      "post": {
+        "summary": "Add an eSCL (AirScan) scanner by its base address (admin). On an added printer's device it joins that device and keeps its name.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["name", "uri"], "properties": { "name": { "type": "string" }, "uri": { "type": "string", "example": "http://192.168.1.20/eSCL" } } } } } },
+        "responses": { "201": { "description": "Added", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Scanner" } } } }, "400": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }, "502": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/scanners/probe": {
+      "post": {
+        "summary": "Look up a scanner by IP or hostname before adding it (admin)",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["host"], "properties": { "host": { "type": "string" } } } } } },
+        "responses": { "200": { "description": "URI and capabilities" }, "502": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/scanners/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "patch": {
+        "summary": "Rename the device (admin)",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } } } } },
+        "responses": { "204": { "description": "Renamed" }, "400": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" } }
+      },
+      "delete": { "summary": "Remove the device, including its printer if it has one (admin)", "responses": { "204": { "description": "Removed" }, "404": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/api/v1/scanners/{id}/capabilities": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "get": {
+        "summary": "What the scanner can do, asked live",
+        "responses": { "200": { "description": "Capabilities", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ScannerCapabilities" } } } }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }, "502": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/scans": {
+      "get": {
+        "summary": "Scan log: your last 50 saved scans; admins can pass scope=all",
+        "parameters": [{ "name": "scope", "in": "query", "schema": { "enum": ["mine", "all"] } }],
+        "responses": { "200": { "description": "Scans", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/ScanEntry" } } } } }, "403": { "$ref": "#/components/responses/Error" } }
+      },
+      "post": {
+        "summary": "Start using a scanner. One session per scanner; yours is returned again (200) if you already have one, except on a trusted network without a login.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["scanner_id"], "properties": { "scanner_id": { "type": "string" } } } } } },
+        "responses": { "200": { "description": "Session", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Scan" } } } }, "201": { "description": "Session", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Scan" } } } }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/scans/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "get": { "summary": "Your scan session; poll it while it is scanning or saving", "responses": { "200": { "description": "Session", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Scan" } } } }, "404": { "$ref": "#/components/responses/Error" } } },
+      "delete": { "summary": "Stop the scanner and delete the session with its pages", "responses": { "204": { "description": "Deleted" }, "404": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/api/v1/scans/{id}/pages": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "post": {
+        "summary": "Scan in the background; pages are added to the session",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["source", "color", "resolution", "size"], "description": "Values from the scanner's capabilities", "properties": { "source": { "type": "string" }, "color": { "type": "string" }, "resolution": { "type": "integer" }, "size": { "type": "string" } } } } } },
+        "responses": { "202": { "description": "Session", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Scan" } } } }, "400": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }, "502": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/scans/{id}/pages/{page}": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }, { "name": "page", "in": "path", "required": true, "schema": { "type": "integer" } }],
+      "get": { "summary": "One scanned page", "responses": { "200": { "description": "The page", "content": { "image/jpeg": {} } }, "404": { "$ref": "#/components/responses/Error" } } },
+      "delete": { "summary": "Remove a page", "responses": { "204": { "description": "Removed" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/api/v1/scans/{id}/finish": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "post": {
+        "summary": "Build the file in the background. More than one image becomes a ZIP; black-and-white pages are always PNG.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["format"], "properties": { "format": { "type": "string", "enum": ["pdf", "jpeg", "png"] } } } } } },
+        "responses": { "202": { "description": "Session", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Scan" } } } }, "400": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } }
+      }
+    },
+    "/api/v1/scans/{id}/result": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "get": { "summary": "Download the finished file. It is deleted a minute later, or after 10 minutes if nobody does.", "responses": { "200": { "description": "PDF, JPEG, PNG or ZIP" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/api/v1/files": {
+      "post": {
+        "summary": "Upload a file to print (PDF, JPEG, PNG or text), as multipart field `file`",
+        "requestBody": { "required": true, "content": { "multipart/form-data": { "schema": { "type": "object", "properties": { "file": { "type": "string", "format": "binary" } } } } } },
+        "responses": {
+          "201": { "description": "Uploaded", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Uploaded" } } } } },
+          "413": { "$ref": "#/components/responses/Error" },
+          "415": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/files/{id}/content": {
+      "parameters": [{ "$ref": "#/components/parameters/StrID" }],
+      "get": { "summary": "Download an uploaded file you own", "responses": { "200": { "description": "The file" }, "404": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/api/v1/jobs": {
+      "get": {
+        "summary": "Your jobs, newest first; admins can pass scope=all",
+        "parameters": [
+          { "name": "scope", "in": "query", "schema": { "enum": ["all"] } },
+          { "name": "before", "in": "query", "description": "Job id to page from", "schema": { "type": "integer" } }
+        ],
+        "responses": { "200": { "description": "Jobs", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Job" } } } } } }
+      },
+      "post": {
+        "summary": "Print uploaded files; one job per file, refused whole if over your monthly quota",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["printer_id", "file_ids"], "properties": { "printer_id": { "type": "string" }, "file_ids": { "type": "array", "items": { "type": "string" } }, "options": { "$ref": "#/components/schemas/Options" } } } } } },
+        "responses": {
+          "201": { "description": "Jobs created", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Job" } } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "403": { "$ref": "#/components/responses/Error" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/api/v1/jobs/events": {
+      "get": { "summary": "Server-Sent Events stream of job updates", "responses": { "200": { "description": "text/event-stream of Job objects" } } }
+    },
+    "/api/v1/jobs/{id}/cancel": {
+      "parameters": [{ "$ref": "#/components/parameters/IntID" }],
+      "post": { "summary": "Cancel a queued or printing job", "responses": { "204": { "description": "Cancelled" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } } }
+    },
+    "/api/v1/jobs/{id}/reprint": {
+      "parameters": [{ "$ref": "#/components/parameters/IntID" }],
+      "post": { "summary": "Print a job again while its file is kept", "responses": { "201": { "description": "New jobs" }, "403": { "$ref": "#/components/responses/Error" }, "410": { "$ref": "#/components/responses/Error" } } }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "cookieAuth": { "type": "apiKey", "in": "cookie", "name": "printery_session" },
+      "bearerAuth": { "type": "http", "scheme": "bearer", "description": "Personal API token, printery_…" }
+    },
+    "parameters": {
+      "IntID": { "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } },
+      "StrID": { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+    },
+    "requestBodies": {
+      "Credentials": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["username", "password"], "properties": { "username": { "type": "string" }, "password": { "type": "string" } } } } } }
+    },
+    "responses": {
+      "Error": { "description": "Error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Session": { "description": "Signed in", "content": { "application/json": { "schema": { "type": "object", "properties": { "user": { "$ref": "#/components/schemas/User" } } } } } },
+      "UserRow": { "description": "User", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UserRow" } } } }
+    },
+    "schemas": {
+      "Printer": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "uri": { "type": "string" },
+          "airprint": { "type": "boolean", "description": "Shared on the local network through AirPrint" },
+          "airprint_problem": { "type": "string", "description": "Why the shared printer can't be used from the network right now; absent when all is well" }
+        }
+      },
+      "Status": {
+        "type": "object",
+        "properties": {
+          "state": { "type": "string", "enum": ["idle", "printing", "stopped", "offline", ""] },
+          "reasons": { "type": "array", "items": { "type": "object", "properties": { "code": { "type": "string" }, "label": { "type": "string" }, "severity": { "type": "string", "enum": ["error", "warning"] } } } },
+          "markers": { "type": "array", "items": { "type": "object", "properties": { "name": { "type": "string" }, "level": { "type": "integer", "description": "0-100, or -1 when unknown" }, "color": { "type": "string" } } } }
+        }
+      },
+      "Error": { "type": "object", "properties": { "error": { "type": "string" } } },
+      "User": { "type": "object", "properties": { "id": { "type": "integer" }, "username": { "type": "string" }, "role": { "enum": ["admin", "user"] }, "isGuest": { "type": "boolean" } } },
+      "Me": {
+        "type": "object",
+        "properties": {
+          "user": { "$ref": "#/components/schemas/User" },
+          "bypassed": { "type": "boolean", "description": "True when the request skipped login on a trusted network" },
+          "quota": { "type": "object", "properties": { "limit": { "type": ["integer", "null"] }, "used": { "type": "integer" } } },
+          "features": { "type": "object", "properties": { "office": { "type": "boolean", "description": "Office documents can be uploaded (the full image)" } } }
+        }
+      },
+      "UserRow": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" }, "username": { "type": "string" }, "role": { "enum": ["admin", "user"] }, "isGuest": { "type": "boolean" },
+          "monthly_page_quota": { "type": ["integer", "null"] }, "pages_this_month": { "type": "integer" }, "created_at": { "type": "string", "format": "date-time" }
+        }
+      },
+      "Token": { "type": "object", "properties": { "id": { "type": "integer" }, "name": { "type": "string" }, "created_at": { "type": "string", "format": "date-time" }, "last_used_at": { "type": ["string", "null"], "format": "date-time" } } },
+      "Found": { "type": "object", "properties": { "name": { "type": "string" }, "host": { "type": "string" }, "port": { "type": "integer" }, "uuid": { "type": "string" }, "uri": { "type": "string" }, "scan_uri": { "type": "string" }, "secure": { "type": "boolean" }, "added_as": { "type": "string" } } },
+      "Scanner": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "host": { "type": "string" }, "uri": { "type": "string" } } },
+      "ScannerCapabilities": {
+        "type": "object",
+        "properties": {
+          "make_model": { "type": "string" },
+          "sources": { "type": "array", "items": { "type": "object", "properties": {
+            "id": { "type": "string", "enum": ["glass", "feeder", "feeder-duplex"] },
+            "colors": { "type": "array", "items": { "type": "string", "enum": ["color", "gray", "bw"] } },
+            "resolutions": { "type": "array", "items": { "type": "integer" } },
+            "sizes": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "string", "enum": ["a4", "letter", "legal", "a5", "max"] } } } }
+          } } }
+        }
+      },
+      "Scan": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" }, "scanner_id": { "type": "string" }, "scanner_name": { "type": "string" },
+          "state": { "type": "string", "enum": ["ready", "scanning", "saving", "finished"] },
+          "error": { "type": "string", "description": "Why the last scan or save stopped; empty when it went well" },
+          "pages": { "type": "array", "items": { "type": "object", "properties": { "id": { "type": "integer" }, "width": { "type": "integer" }, "height": { "type": "integer" }, "bw": { "type": "boolean", "description": "Black and white in the saved file" } } } },
+          "file_name": { "type": "string", "description": "Once finished" }
+        }
+      },
+      "ScanEntry": { "type": "object", "properties": { "id": { "type": "integer" }, "username": { "type": "string" }, "scanner_name": { "type": "string" }, "pages": { "type": "integer" }, "format": { "type": "string" }, "created_at": { "type": "string", "format": "date-time" } } },
+      "Uploaded": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "kind": { "type": "string" }, "pages": { "type": "integer" }, "size": { "type": "integer" } } },
+      "Options": {
+        "type": "object",
+        "description": "Only values the printer supports are accepted.",
+        "properties": {
+          "copies": { "type": "integer" }, "page_ranges": { "type": "string", "example": "1-3,5" }, "sides": { "type": "string" },
+          "color_mode": { "type": "string" }, "media": { "type": "string" }, "orientation": { "type": "integer" }, "number_up": { "type": "integer" },
+          "fit_to_page": { "type": "boolean" }, "quality": { "type": "integer" }, "collate": { "type": "boolean" }
+        }
+      },
+      "Job": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" }, "user_id": { "type": ["integer", "null"] }, "username": { "type": "string" },
+          "printer_id": { "type": ["string", "null"] }, "printer_name": { "type": "string" },
+          "file_id": { "type": ["string", "null"] }, "file_name": { "type": "string" }, "file_available": { "type": "boolean" },
+          "options": { "$ref": "#/components/schemas/Options" },
+          "state": { "enum": ["queued", "printing", "done", "failed", "cancelled"] }, "reason": { "type": "string" },
+          "created_at": { "type": "string", "format": "date-time" }, "updated_at": { "type": "string", "format": "date-time" }
+        }
+      }
+    }
+  }
+}
