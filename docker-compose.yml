@@ -1,10 +1,6 @@
 services:
   printery:
-    image: printery:dev
-    build:
-      context: .
-      dockerfile: docker/Dockerfile
-      target: runtime # or: full (adds LibreOffice for Office documents, much larger image)
+    image: bytefoss/printery:latest # or :full (adds LibreOffice for Office documents, much larger image)
     network_mode: host # needed for mDNS printer discovery
     restart: unless-stopped
     volumes:

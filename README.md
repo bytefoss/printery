@@ -13,28 +13,28 @@ print jobs for that printer only. All state lives in one `/data` volume.
 
 ## Quick start
 
-There is no prebuilt image yet, so you build it from this repository:
-
-```sh
-git clone https://github.com/bytefoss/printery && cd printery
-docker compose up -d --build
-```
-
-Then open `http://<host>:8080`. The compose file (`docker-compose.yml`):
+Save this as `docker-compose.yml`:
 
 ```yaml
 services:
   printery:
-    image: printery:dev
-    build:
-      context: .
-      dockerfile: docker/Dockerfile
-      target: runtime
+    image: bytefoss/printery:latest # or bytefoss/printery:full for Office files
     network_mode: host # needed for mDNS printer discovery
     restart: unless-stopped
     volumes:
       - ./data:/data
 ```
+
+Then start it:
+
+```sh
+docker compose up -d
+```
+
+Open `http://<host>:8080`.
+
+The image is for `amd64`, `arm64` and `arm/v7`. Use `bytefoss/printery:full` to print Office files
+(see Office documents); it is much larger. The same images are at `ghcr.io/bytefoss/printery`.
 
 `network_mode: host` is required: printers announce themselves with multicast DNS (mDNS),
 which Docker's bridge network does not forward. With host networking the app listens on
@@ -159,9 +159,8 @@ restart the container. Phones find the new port by themselves.
 ## Office documents (full image)
 
 The `full` image adds LibreOffice so you can print Word (DOC, DOCX), Excel (XLS, XLSX),
-PowerPoint (PPT, PPTX), OpenDocument (ODT, ODS, ODP) and RTF files. Build it with
-`target: full` in `docker-compose.yml`, or with
-`docker build -f docker/Dockerfile --target full -t printery:full .`. Each upload is
+PowerPoint (PPT, PPTX), OpenDocument (ODT, ODS, ODP) and RTF files. To use it, set
+`image: bytefoss/printery:full` in `docker-compose.yml` and run `docker compose up -d`. Each upload is
 converted to PDF, one at a time, in a throwaway LibreOffice profile; the PDF is what you
 preview and print. A conversion that takes longer than `CONVERT_TIMEOUT` is stopped. The
 default image stays small and tells you when a file needs the full image.
@@ -267,15 +266,26 @@ self-signed certificates.
 
 ## Raspberry Pi notes
 
-The image is plain Debian, so `docker compose up -d --build` works on a 64-bit (arm64) or
-32-bit (armv7) Raspberry Pi OS; the first build is slow on a Pi. Prebuilt multi-arch images
-are not published yet.
+The image works on 64-bit (arm64) and 32-bit (armv7) Raspberry Pi OS. Docker picks the right one.
 
 On a 1 GB Pi, set `GOMEMLIMIT` (for example `512MiB`) in the compose `environment:`. Hostile
 or very large PDFs can use a lot of memory while being read, and the limit makes Go collect
 garbage harder before the kernel kills the container.
 
 ## Development
+
+To build the image from source and run it:
+
+```sh
+git clone https://github.com/bytefoss/printery && cd printery
+docker build -f docker/Dockerfile --target runtime -t bytefoss/printery:latest .
+docker compose up -d
+```
+
+Compose uses the image you just built. For the full image, use `--target full -t bytefoss/printery:full`
+and set that image in `docker-compose.yml`. `docker compose pull` replaces your build with the published one.
+
+Tests:
 
 ```sh
 go test ./...                 # backend unit tests (add GOARCH=amd64 on Windows if Go defaults to 386)

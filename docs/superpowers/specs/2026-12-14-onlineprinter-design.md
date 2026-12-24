@@ -382,6 +382,7 @@ One container, one `/data` volume, host networking.
 AirPrint re-sharing is configured per printer in the UI (stored in the DB).
 
 ## 8. Image and distribution
+- Images: `bytefoss/printery` (Docker Hub) and `ghcr.io/bytefoss/printery`.
 - Base: `debian:trixie-slim`, not older: Debian 12's CUPS 2.4.2 crashes when a printer is removed while still
   being set up (good armv7 support, LibreOffice packages for all three archs).
 - `latest`: cups, cups-filters (or libcupsfilters + cups-filters split as the distro ships it),
