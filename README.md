@@ -31,7 +31,7 @@ Then start it:
 docker compose up -d
 ```
 
-Open `http://<host>:8080`.
+Open `http://<host>:8080`. To update later, run `docker compose pull && docker compose up -d`.
 
 The image is for `amd64`, `arm64` and `arm/v7`. Use `bytefoss/printery:full` to print Office files
 (see Office documents); it is much larger. The same images are at `ghcr.io/bytefoss/printery`.
@@ -289,7 +289,7 @@ Tests:
 
 ```sh
 go test ./...                 # backend unit tests (add GOARCH=amd64 on Windows if Go defaults to 386)
-cd web && npm ci && npm test  # frontend tests
+(cd web && npm ci && npm test)  # frontend tests
 docker compose -f docker-compose.test.yml run --rm --build test    # integration tests with a real cupsd
 docker compose -f docker-compose.test.yml run --rm --build smoke   # end-to-end: expect "smoke: OK"
 # browser test: needs a fresh app each run
