@@ -49,11 +49,13 @@ at most 0.016 of a side.
 PDF, text, Office:
 1. One page per sheet: the sheet is turned to suit each page, whatever orientation is chosen.
 2. Size: with "Fit to page" a page grows or shrinks to the paper, keeping its shape, centred. Without it, pages keep their
-   real size, centred, unless any chosen page is over 2 % bigger than the paper both ways round; then all are fitted.
+   real size, centred, unless any page sent to the filter is over 2 % bigger than the paper both ways round; then all are
+   fitted. With one page per sheet the whole file is sent, so a big page outside the range counts too; with several per
+   sheet only the chosen pages are sent (section 6).
 3. Several per sheet: columns × rows are 2: 2×1, 3: 3×1, 4: 2×2, 6: 3×2, 8: 4×2, 9: 3×3, 10: 5×2, 12: 3×4, 15: 5×3,
    16: 4×4. The sheet lies on its side for 2, 3, 6, 8, 10 and 15. Choosing a landscape orientation swaps columns and
-   rows and turns the sheet the other way. Each page is first put on a whole sheet by rule 2, and that sheet is shrunk
-   into its cell, centred: so small pages stay small unless "Fit to page" is on. Order is left to right, then down. A
+   rows and turns the sheet the other way. Fitted pages fill their cell, keeping their shape, centred. Pages at real size
+   are first put on a whole sheet, and that sheet is shrunk into the cell: so small pages stay small. Order is left to right, then down. A
    page whose shape doesn't match the chosen orientation (portrait if none) is turned a quarter clockwise.
 
 Photos: always alone on a sheet, fitted to the paper; the sheet is turned to suit the photo unless an orientation is chosen.
