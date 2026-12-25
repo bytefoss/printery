@@ -160,6 +160,33 @@
     ]
   },
   {
+    "name": "two A4 pages on Letter, 2 per sheet",
+    "kind": "pdf",
+    "pages": [[595.276, 841.89], [595.276, 841.89]],
+    "options": {"media": "na_letter_8.5x11in", "number_up": 2},
+    "sides": [
+      {"landscape": true, "words": [["A1", 0.125, 0.271], ["B1", 0.375, 0.729], ["A2", 0.625, 0.271], ["B2", 0.875, 0.729]]}
+    ]
+  },
+  {
+    "name": "three wide slides, 3 per sheet",
+    "kind": "pdf",
+    "pages": [[960, 540], [960, 540], [960, 540]],
+    "options": {"media": "iso_a4_210x297mm", "number_up": 3},
+    "sides": [
+      {"landscape": true, "words": [["A1", 0.25, 0.29], ["B1", 0.083, 0.71], ["A2", 0.583, 0.29], ["B2", 0.417, 0.71], ["A3", 0.917, 0.29], ["B3", 0.75, 0.71]]}
+    ]
+  },
+  {
+    "name": "a big page outside the range still fits the others",
+    "kind": "pdf",
+    "pages": [[419.528, 595.276], [841.89, 1190.551]],
+    "options": {"media": "iso_a4_210x297mm", "page_ranges": "1"},
+    "sides": [
+      {"landscape": false, "words": [["A1", 0.251, 0.25], ["B1", 0.749, 0.75]]}
+    ]
+  },
+  {
     "name": "wide photo",
     "kind": "png",
     "pages": [[600, 300]],

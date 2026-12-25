@@ -34,6 +34,10 @@ const perSheet = (image: boolean, o: Options) => (!image && grids[o.number_up ??
 
 export const sideCount = (pages: number, image: boolean, o: Options) => Math.ceil(pages / perSheet(image, o))
 
+// The pages the filter gets, which decide "too big": the whole file at one per sheet, else only the chosen ones.
+export const sentPages = (pages: number, chosen: number[], image: boolean, o: Options) =>
+  perSheet(image, o) === 1 ? Array.from({ length: pages }, (_, i) => i + 1) : chosen
+
 const orient = (s: Size, landscape: boolean): Size =>
   s.w > s.h === landscape ? { w: s.w, h: s.h } : { w: s.h, h: s.w }
 
@@ -69,8 +73,8 @@ export function layoutSide(
   const cell = { w: sheet.w / cols, h: sheet.h / rows }
   const pages = onSide.map((num, i) => {
     const page = sizes.get(num)!
-    // first on a whole sheet of its own, which is then turned if needed and shrunk into the cell
-    const own = orient(media, page.w > page.h)
+    // the filter fits a page straight into its cell; only a real-size page goes on a whole sheet first
+    const own = fit ? page : orient(media, page.w > page.h)
     let b = onSheet(page, own, fit)
     const turned = own.w > own.h !== chosenLandscape
     if (turned) b = { x: own.h - b.y - b.h, y: b.x, w: b.h, h: b.w }

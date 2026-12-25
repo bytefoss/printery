@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import cases from '../../../internal/jobs/testdata/sheets.json'
 import type { Options } from './jobsStream'
 import { selectedPages } from './ranges'
-import { isGray, isTooBig, layoutSide, paperSize, sheetText, sideCount } from './sheets'
+import { isGray, isTooBig, layoutSide, paperSize, sentPages, sheetText, sideCount } from './sheets'
 
 type Case = {
   name: string
@@ -19,7 +19,7 @@ test.each(cases as unknown as Case[])('$name', (c) => {
   const sizes = new Map(c.pages.map(([w, h], i) => [i + 1, { w, h }]))
   const paper = paperSize(o.media)
   const chosen = selectedPages(o.page_ranges ?? '', c.pages.length)
-  const tooBig = chosen.some((p) => isTooBig(sizes.get(p)!, paper))
+  const tooBig = sentPages(c.pages.length, chosen, image, o).some((p) => isTooBig(sizes.get(p)!, paper))
   expect(sideCount(chosen.length, image, o)).toBe(c.sides.length)
 
   c.sides.forEach((want, n) => {
@@ -71,6 +71,34 @@ test('too big means it fits neither way round', () => {
 test('photos and unknown counts per sheet get one side each', () => {
   expect(sideCount(1, true, { number_up: 4 })).toBe(1)
   expect(sideCount(5, false, { number_up: 5 })).toBe(5)
+})
+
+test('one per sheet sends the whole file to the filter, several only the chosen pages', () => {
+  expect(sentPages(3, [2], false, {})).toEqual([1, 2, 3])
+  expect(sentPages(3, [2], false, { number_up: 2 })).toEqual([2])
+})
+
+const a4 = { w: 595.276, h: 841.89 }
+const full = (up: number, orientation?: number) => {
+  const chosen = Array.from({ length: up }, (_, i) => i + 1)
+  const sizes = new Map(chosen.map((p) => [p, a4]))
+  return layoutSide(0, chosen, sizes, false, a4, false, { number_up: up, orientation })
+}
+
+// pages per sheet, whether the sheet lies on its side, columns, rows: the grids sheets.json doesn't cover
+test.each([
+  [3, true, 3, 1], [8, true, 4, 2], [9, false, 3, 3], [10, true, 5, 2],
+  [12, false, 3, 4], [15, true, 5, 3], [16, false, 4, 4],
+])('%i per sheet', (up, sideways, cols, rows) => {
+  for (const [orientation, landscape, c, r] of [[undefined, sideways, cols, rows], [4, !sideways, rows, cols]] as const) {
+    const side = full(up, orientation)
+    expect(side.landscape).toBe(landscape)
+    const last = side.pages[up - 1]
+    expect(last.x + last.w / 2).toBeCloseTo((c - 0.5) / c, 5)
+    expect(last.y + last.h / 2).toBeCloseTo((r - 0.5) / r, 5)
+  }
+  expect(full(up, 5)).toEqual(full(up, 4))
+  expect(full(up, 6)).toEqual(full(up, 3))
 })
 
 test('chosen pages are distinct and in order', () => {
