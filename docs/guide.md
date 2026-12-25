@@ -59,8 +59,10 @@ Everyone sees their own jobs; admins can see all of them.
 Once a file is uploaded, the Print page shows the sheets that will come out, one side at a time, and
 how many sheets that is. It follows the options as you change them: page range, copies, two-sided,
 paper size, orientation, pages per sheet, black and white and fit to page. With several files, pick
-the one to look at under **File**. Files over 10 MB are shown only after you press **Show preview**,
-to save time and mobile data.
+the one to look at under **File**. If the file you uploaded is over 10 MB, the preview waits until you
+press **Show preview**, to save time and mobile data.
+
+A page range always means pages of the document, also with several pages per sheet.
 
 The paper can differ a little, because the printer may shift or scale pages slightly. Some printers
 lay out photos themselves, so a photo may differ more.
