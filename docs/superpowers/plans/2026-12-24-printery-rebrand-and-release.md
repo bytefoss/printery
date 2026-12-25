@@ -223,7 +223,7 @@ answer makes it "printing" again. CUPS's message is shown only with a keyword fo
 **Files:** Create `.github/workflows/release.yml`. Modify `README.md`, `docs/superpowers/specs/2026-12-14-onlineprinter-design.md` (section 8: the image names)
 
 - [ ] **Step 1: Workflow** on tags `v*`. Job `test` calls `test.yml`. Job `image` needs `test`, has `permissions: contents: read, packages: write`, and runs once per variant (`runtime`, `full`) side by side:
-  1. Set up QEMU and buildx, log in to `ghcr.io` with `GITHUB_TOKEN` and to Docker Hub with the variable `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN`.
+  1. Set up QEMU and buildx, log in to `ghcr.io` with `GITHUB_TOKEN` and to Docker Hub with the organisation secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`.
   2. For each of the three platforms, build and load the image, start it, and wait up to 120 s for `docker exec … printery healthcheck` to succeed. Nothing is pushed if one fails.
   3. Build all three together from the same cache and push. `docker/metadata-action` makes the tags. The `full` variant uses the suffix `-full` and adds the plain tag `full` only when the tag has no pre-release part.
 - [ ] **Step 2: Check** with `actionlint`. Then list the tags `metadata-action` gives for `v0.1.0` and `v0.2.0-rc.1` with a manually started dry run that never logs in or pushes. Expected for `v0.1.0`: the six tags of the Global Constraints. For `v0.2.0-rc.1`: only `0.2.0-rc.1` and `0.2.0-rc.1-full`.
