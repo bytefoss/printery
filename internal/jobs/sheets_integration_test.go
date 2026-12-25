@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -55,19 +56,36 @@ func sheetPPD(t *testing.T) string {
 // PPD with the same CUPS function (cupsMarkOptions), so the size is the same without that.
 type filterRunner struct{ ppd, mime, out, log string }
 
+// newFilterRunner shows everything cupsfilter said if the test fails, wherever it fails.
+func newFilterRunner(t *testing.T, ppd, mime, out string) *filterRunner {
+	r := &filterRunner{ppd: ppd, mime: mime, out: out}
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("cupsfilter said:\n%s", r.log)
+		}
+	})
+	return r
+}
+
 func (r *filterRunner) Run(ctx context.Context, _ string, args ...string) ([]byte, error) {
 	f, err := os.Create(r.out)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
 	cmd := exec.CommandContext(ctx, "cupsfilter",
 		append([]string{"-p", r.ppd, "-i", r.mime, "-m", "application/vnd.cups-pdf"}, args...)...)
 	cmd.Env = append(os.Environ(), "CUPS_SERVER="+testSocket)
+	cmd.WaitDelay = 2 * time.Second // a stuck filter it started must not hold up Run
 	var stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = f, &stderr
 	err = cmd.Run()
 	r.log = stderr.String()
+	if ctx.Err() != nil {
+		return nil, fmt.Errorf("cupsfilter: %w", ctx.Err())
+	}
 	if err != nil {
 		return nil, fmt.Errorf("cupsfilter: %w", err)
 	}
@@ -87,9 +105,13 @@ func poppler(t *testing.T, name string, args ...string) string {
 // measure reads the sides of a printed PDF as they lie on the paper.
 func measure(t *testing.T, path string) ([]paper, []side) {
 	t.Helper()
-	ps := parsePapers(poppler(t, "pdfinfo", "-f", "1", "-l", "9999", path))
-	ss, err := parseSides(poppler(t, "pdftotext", "-bbox", path, "-"), ps)
-	require.NoError(t, err)
+	info := poppler(t, "pdfinfo", "-f", "1", "-l", "9999", path)
+	bbox := poppler(t, "pdftotext", "-bbox", path, "-")
+	ps := parsePapers(info)
+	ss, err := parseSides(bbox, ps)
+	if err != nil || len(ps) == 0 {
+		t.Fatalf("can't read the printed PDF: %d pages, err %v\npdfinfo:\n%s\npdftotext:\n%s", len(ps), err, info, bbox)
+	}
 	return ps, ss
 }
 
@@ -107,12 +129,7 @@ func TestSheetsMatchTheFilter(t *testing.T) {
 			}
 			require.NoError(t, os.WriteFile(f.PrintPath, in, 0o644))
 
-			r := &filterRunner{ppd: ppd, mime: mime, out: filepath.Join(dir, "out.pdf")}
-			t.Cleanup(func() {
-				if t.Failed() {
-					t.Logf("cupsfilter said:\n%s", r.log)
-				}
-			})
+			r := newFilterRunner(t, ppd, mime, filepath.Join(dir, "out.pdf"))
 			svc := &Service{Files: &files.Store{Dir: dir, MaxBytes: 1 << 20}, Cups: &cups.Client{R: r}}
 			_, err := svc.print(context.Background(), sheetQueue, f, c.Options)
 			require.NoError(t, err)
@@ -122,6 +139,7 @@ func TestSheetsMatchTheFilter(t *testing.T) {
 
 			papers, got := measure(t, r.out)
 			if c.Kind == "png" {
+				t.Logf("papers %+v, sides %+v", papers, got)
 				require.Len(t, got, 1)
 				s, ink, err := photoSide([]byte(poppler(t, "pdftoppm", "-gray", "-r", "36", r.out)))
 				require.NoError(t, err)
@@ -154,10 +172,10 @@ func TestRangeCountsSheetsInTheFilter(t *testing.T) {
 	dir := t.TempDir()
 	in := filepath.Join(dir, "in.pdf")
 	require.NoError(t, os.WriteFile(in, wordsPDF(slices.Repeat([][2]float64{{595.276, 841.89}}, 8)), 0o644))
-	r := &filterRunner{ppd: sheetPPD(t), mime: "application/pdf", out: filepath.Join(dir, "out.pdf")}
+	r := newFilterRunner(t, sheetPPD(t), "application/pdf", filepath.Join(dir, "out.pdf"))
 	_, err := cups.Client{R: r}.Print(context.Background(), sheetQueue, in, "range",
 		LpArgs(Options{Media: "iso_a4_210x297mm", NumberUp: 2, PageRanges: "3-4"}))
-	require.NoError(t, err, r.log)
+	require.NoError(t, err)
 
 	_, ss := measure(t, r.out)
 	var got [][]string
@@ -170,5 +188,5 @@ func TestRangeCountsSheetsInTheFilter(t *testing.T) {
 		got = append(got, ws)
 	}
 	t.Logf("pages printed: %v", got)
-	require.Equal(t, [][]string{{"A5", "A6", "B5", "B6"}, {"A7", "A8", "B7", "B8"}}, got, r.log)
+	require.Equal(t, [][]string{{"A5", "A6", "B5", "B6"}, {"A7", "A8", "B7", "B8"}}, got)
 }
