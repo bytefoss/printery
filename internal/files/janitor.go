@@ -55,6 +55,13 @@ func (j *Janitor) inside(p string) bool {
 // A file whose removal fails (other than already missing) stays unmarked and is retried next sweep.
 func (j *Janitor) Sweep(ctx context.Context) (deleted int, err error) {
 	now := j.now()
+	// Trim's temp files have no row; one this old was left by a crash, not by a print in progress.
+	leftovers, _ := filepath.Glob(filepath.Join(j.Dir, trimPattern))
+	for _, p := range leftovers {
+		if fi, err := os.Stat(p); err == nil && fi.ModTime().Before(now.Add(-time.Hour)) {
+			j.removeAll("", p)
+		}
+	}
 	var q string
 	var args []any
 	if j.Retention > 0 {

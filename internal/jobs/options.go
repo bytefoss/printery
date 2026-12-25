@@ -153,6 +153,7 @@ func Validate(o Options, c ipp.Capabilities, pages int) error {
 }
 
 // LpArgs builds `lp` flags from already-validated options; each value is a single argv element.
+// page-ranges counts sheets when number-up > 1; Submit cuts the pages out instead.
 func LpArgs(o Options) []string {
 	var a []string
 	opt := func(kv string) { a = append(a, "-o", kv) }

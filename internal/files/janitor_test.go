@@ -154,3 +154,19 @@ func TestRunSweepsOnStartAndTrigger(t *testing.T) {
 	cancel()
 	<-done
 }
+
+func TestSweepRemovesLeftoverTrimFiles(t *testing.T) {
+	j := newJanitor(t, 24*time.Hour)
+	temp := func(name string, age time.Duration) string {
+		p := filepath.Join(j.Dir, name)
+		require.NoError(t, os.WriteFile(p, []byte("x"), 0o600))
+		require.NoError(t, os.Chtimes(p, jNow.Add(-age), jNow.Add(-age)))
+		return p
+	}
+	left := temp("trim-1.pdf", 2*time.Hour)
+	printing := temp("trim-2.pdf", time.Minute)
+	_, err := j.Sweep(context.Background())
+	require.NoError(t, err)
+	require.False(t, exists(left), "a crash leftover goes")
+	require.True(t, exists(printing), "one being printed stays")
+}

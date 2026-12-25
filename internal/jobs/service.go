@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -190,11 +191,10 @@ func (s *Service) Submit(ctx context.Context, u auth.User, printerID string, fil
 	if err != nil {
 		return nil, err
 	}
-	args := LpArgs(o)
 	out := make([]Job, 0, len(fs))
 	anyFailed := false
 	for i, f := range fs {
-		cupsID, lpErr := s.Cups.Print(ctx, p.ID, f.PrintPath, f.OriginalName, args)
+		cupsID, lpErr := s.print(ctx, p.ID, f, o)
 		state, reason, charge := "queued", "", charges[i]
 		var cid any = cupsID
 		if lpErr != nil {
@@ -226,6 +226,21 @@ func (s *Service) Submit(ctx context.Context, u auth.User, printerID string, fil
 		s.OnTerminal()
 	}
 	return out, nil
+}
+
+// print sends f to CUPS. pdftopdf applies page-ranges to sheets, not pages, so with several
+// pages per sheet the chosen pages are cut out first. Photos are a single page.
+func (s *Service) print(ctx context.Context, printerID string, f files.File, o Options) (int, error) {
+	path := f.PrintPath
+	if o.NumberUp > 1 && strings.TrimSpace(o.PageRanges) != "" && f.Kind != files.KindJPEG && f.Kind != files.KindPNG {
+		trimmed, err := s.Files.Trim(ctx, f, o.PageRanges)
+		if err != nil {
+			return 0, fmt.Errorf("couldn't pick out the pages: %w", err)
+		}
+		defer os.Remove(trimmed) // lp copies the file before it returns
+		path, o.PageRanges = trimmed, ""
+	}
+	return s.Cups.Print(ctx, printerID, path, f.OriginalName, LpArgs(o))
 }
 
 // cupsGone reports a cancel failure that just means the job is already finished or unknown.

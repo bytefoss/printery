@@ -219,13 +219,8 @@ func (s *Store) count(ctx context.Context, path string) (pages int, err error) {
 	return pages, err
 }
 
-// pdfPages uses pdfcpu with tighter limits than its defaults (which allow ~0.5 GiB per stream).
-func pdfPages(ctx context.Context, path string, maxBytes int64) (int, error) {
-	fh, err := os.Open(path)
-	if err != nil {
-		return 0, err
-	}
-	defer fh.Close()
+// pdfConf sets tighter limits than pdfcpu's defaults (which allow ~0.5 GiB per stream).
+func pdfConf(maxBytes int64) *model.Configuration {
 	conf := model.NewDefaultConfiguration()
 	const mb = 1 << 20
 	conf.Limits.MaxObjectBytes = 16 * mb
@@ -236,7 +231,16 @@ func pdfPages(ctx context.Context, path string, maxBytes int64) (int, error) {
 	conf.Limits.MaxObjectCount = 2_000_000
 	conf.Limits.MaxObjectStreamCount = 100_000
 	conf.Limits.MaxXRefEntries = 2_000_000
-	n, err := api.PageCount(ctx, fh, conf)
+	return conf
+}
+
+func pdfPages(ctx context.Context, path string, maxBytes int64) (int, error) {
+	fh, err := os.Open(path)
+	if err != nil {
+		return 0, err
+	}
+	defer fh.Close()
+	n, err := api.PageCount(ctx, fh, pdfConf(maxBytes))
 	switch {
 	case err == nil && n > 0:
 		return n, nil

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -410,4 +412,79 @@ func TestRemovingPrinterKeepsJobHistory(t *testing.T) {
 	before := len(e.run.calls)
 	require.ErrorIs(t, e.svc.Cancel(ctx, e.alice, js[1].ID), ErrNotCancellable)
 	require.Len(t, e.run.calls, before)
+}
+
+// pdftopdf picks page-ranges after putting pages on sheets, so the pages are cut out first.
+func TestSubmitRangeWithSeveralPagesPerSheet(t *testing.T) {
+	old := testCaps.NumberUp
+	testCaps.NumberUp = []int{1, 2}
+	t.Cleanup(func() { testCaps.NumberUp = old })
+	e := newEnv(t)
+	ctx := context.Background()
+	dir := t.TempDir()
+	e.svc.Files.Dir, e.svc.Files.MaxBytes = dir, 1<<20
+	src := filepath.Join(t.TempDir(), "three.pdf")
+	b, err := os.ReadFile("../files/testdata/three.pdf")
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(src, b, 0o600))
+	add := func(id, kind, path string) {
+		e.addFile(t, id, e.alice, 3)
+		_, err := e.svc.DB.Exec(`UPDATE files SET kind=?, print_path=? WHERE id=?`, kind, path, id)
+		require.NoError(t, err)
+	}
+	add("doc", "pdf", src)
+	add("pic", "png", "/up/pic")
+	add("bad", "pdf", "../files/testdata/truncated.pdf")
+
+	var printed string
+	var existed bool
+	e.run.onLp = func() {
+		call := e.run.calls[len(e.run.calls)-1]
+		printed = call[len(call)-1]
+		_, err := os.Stat(printed)
+		existed = err == nil
+	}
+	requireNoTemp := func() {
+		ents, err := os.ReadDir(dir)
+		require.NoError(t, err)
+		require.Empty(t, ents)
+	}
+	submit := func(id string, o Options) Job {
+		js, err := e.svc.Submit(ctx, e.alice, e.pid, []string{id}, o)
+		require.NoError(t, err)
+		return js[0]
+	}
+	lastArgs := func() []string { return e.run.calls[len(e.run.calls)-1] }
+	o := Options{PageRanges: "2-3", NumberUp: 2}
+
+	j := submit("doc", o)
+	require.NotEqual(t, src, printed)
+	require.Equal(t, dir, filepath.Dir(printed))
+	require.True(t, existed, "the copy is there while lp reads it")
+	require.Contains(t, lastArgs(), "number-up=2")
+	require.NotContains(t, lastArgs(), "page-ranges=2-3")
+	requireNoTemp()
+	require.Equal(t, "2-3", j.Options.PageRanges)
+	var charge int
+	require.NoError(t, e.svc.DB.QueryRow(`SELECT pages_charged FROM jobs WHERE id=?`, j.ID).Scan(&charge))
+	require.Equal(t, 1, charge)
+
+	submit("doc", Options{PageRanges: "2-3"})
+	require.Equal(t, src, printed)
+	require.Contains(t, lastArgs(), "page-ranges=2-3")
+
+	submit("pic", Options{PageRanges: "1", NumberUp: 2})
+	require.Equal(t, "/up/pic", printed)
+	require.Contains(t, lastArgs(), "page-ranges=1")
+
+	e.run.failLp = map[int]bool{e.run.lps + 1: true}
+	require.Equal(t, "failed", submit("doc", o).State)
+	requireNoTemp()
+
+	before := len(e.run.calls)
+	j = submit("bad", o)
+	require.Equal(t, "failed", j.State)
+	require.Equal(t, "couldn't pick out the pages: PDF is damaged or unreadable", j.Reason)
+	require.False(t, slices.ContainsFunc(e.run.calls[before:], func(c []string) bool { return c[0] == "lp" }), "nothing may print")
+	requireNoTemp()
 }
