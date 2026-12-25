@@ -1,4 +1,4 @@
-// Needs a fresh app with a fake printer: the smoke image with SERVE_ONLY=1 (see README).
+// Needs a fresh app with a fake printer: the smoke image with SERVE_ONLY=1 (see docs/development.md).
 import { randomBytes } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
