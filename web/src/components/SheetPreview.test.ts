@@ -87,6 +87,37 @@ test('a page past the first 50 is placed by its own size', async () => {
   expect(Number(sheet().style.getPropertyValue('--ratio'))).toBeGreaterThan(1)
 })
 
+test('a page past the first 50 that is too big itself is shrunk to the paper', async () => {
+  const doc = makeDoc(60)
+  doc.size.mockImplementation(async (n) => (n === 60 ? { w: 842, h: 1191 } : A4))
+  show([pdf({ pages: 60 })], { page_ranges: '60' }, doc)
+  await vi.waitFor(() => expect(drawn(doc)).toEqual([60]))
+  expect(parseFloat(sheet().querySelector('canvas')!.style.width)).toBeCloseTo(100, 0)
+})
+
+test.each(['size', 'render'] as const)('a page that fails to %s only spoils its own side', async (step) => {
+  const doc = makeDoc(5)
+  const bad = async (n: number) => { if (n === 1) throw new Error('bad page') }
+  if (step === 'size') doc.size.mockImplementation(async (n) => { await bad(n); return A4 })
+  else doc.render.mockImplementation(bad)
+  show([pdf()], {}, doc)
+  await sees(errorText)
+  expect(sheet()).toBeNull()
+  btn('Next').click()
+  await vi.waitFor(() => expect(drawn(doc).at(-1)).toBe(2))
+  expect(text()).toContain('Sheet 2 of 5')
+  expect(text()).not.toContain(errorText)
+  btn('Previous').click()
+  await sees(errorText)
+  set({ options: { page_ranges: '3-4' } })
+  await vi.waitFor(() => expect(drawn(doc).at(-1)).toBe(3))
+  expect(text()).not.toContain(errorText)
+  set({ options: { number_up: 4 } })
+  await sees(errorText)
+  await settle()
+  expect(doc[step].mock.calls.filter((c) => c[0] === 1)).toHaveLength(1) // not tried again and again
+})
+
 test('fewer sides after an option change shows the last one', async () => {
   const doc = show([pdf()])
   await sees('Sheet 1 of 5')

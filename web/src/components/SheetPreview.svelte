@@ -4,7 +4,7 @@
   import type { Capabilities, Options } from '../lib/jobsStream'
   import { loadPdf, type PdfDoc } from '../lib/pdf'
   import { rangeCount } from '../lib/ranges'
-  import { isGray, isTooBig, layoutSide, paperSize, sentPages, sheetText, sideCount, type Placed, type Size } from '../lib/sheets'
+  import { isGray, isTooBig, layoutSide, paperSize, sentPages, sheetText, sideCount, type Placed, type Side, type Size } from '../lib/sheets'
 
   let { files, options, capabilities }: { files: Uploaded[]; options: Options; capabilities: Capabilities | null } = $props()
 
@@ -14,7 +14,8 @@
   let approved = $state<string[]>([]) // large files the user asked to see
   let doc = $state.raw<PdfDoc | null>(null)
   let sizes = $state.raw(new Map<number, Size>())
-  let failed = $state(false)
+  let failed = $state(false) // the whole file; one page goes in broken
+  let broken = $state.raw(new Set<number>()) // pages that can't be read or drawn, not tried again
   let at = $state(0) // the side asked for; an option change can leave fewer
   let ratio = $state(0) // of the last side shown, so the sheet keeps its place while the next one's sizes load
 
@@ -30,15 +31,16 @@
   const shown = $derived(chosen.filter((_, i) => sideCount(i + 1, image, options) === n + 1))
   // shortcut: only the first 50 pages decide "too big", read them all if a big page later in a long file matters
   const deciding = $derived(sentPages(pages, chosen, image, options).slice(0, 50))
-  const missing = $derived([...new Set([...deciding, ...shown])].filter((p) => !sizes.has(p)).join())
+  const missing = $derived([...new Set([...deciding, ...shown])].filter((p) => !sizes.has(p) && !broken.has(p)).join())
+  const spoiled = $derived(shown.some((p) => broken.has(p)))
   const side = $derived.by(() => {
-    if (!shown.length || missing) return null
+    if (!shown.length || missing || spoiled) return null
     const paper = paperSize(options.media || capabilities?.media_default)
-    const tooBig = deciding.some((p) => isTooBig(sizes.get(p)!, paper))
+    const tooBig = [...deciding, ...shown].some((p) => sizes.has(p) && isTooBig(sizes.get(p)!, paper))
     return layoutSide(n, chosen, sizes, tooBig, paper, image, options)
   })
 
-  const error = $derived(failed || (pages > 0 && !chosen.length))
+  const error = $derived(failed || spoiled || (pages > 0 && !chosen.length))
   const twoSided = $derived(!!options.sides?.startsWith('two-sided'))
   const caption = $derived(
     twoSided ? `Sheet ${Math.floor(n / 2) + 1} of ${Math.ceil(sides / 2)}, ${n % 2 ? 'back' : 'front'}` : `Sheet ${n + 1} of ${sides}`,
@@ -72,6 +74,7 @@
     ratio = 0
     failed = false
     sizes = new Map()
+    broken = new Set()
     if (!src || image || waiting) return
     let gone = false
     loadPdf(src).then(
@@ -91,13 +94,20 @@
   $effect(() => {
     const d = doc
     if (!d || !missing) return
-    Promise.all(missing.split(',').map(async (p) => [Number(p), await d.size(Number(p))] as const)).then(
-      (got) => { if (doc === d) sizes = new Map([...sizes, ...got]) },
-      () => { if (doc === d) failed = true },
-    )
+    const wanted = missing.split(',').map(Number)
+    Promise.allSettled(wanted.map((p) => d.size(p))).then((got) => {
+      if (doc !== d) return
+      const read = new Map(sizes)
+      const bad = new Set(broken)
+      got.forEach((g, i) => { g.status === 'fulfilled' ? read.set(wanted[i], g.value) : bad.add(wanted[i]) })
+      sizes = read
+      broken = bad
+    })
   })
 
+  let onPage: Side | null = null // what the canvases are for; side itself can be ahead of them
   $effect(() => {
+    onPage = side
     if (side) ratio = side.w / side.h
     draw()
   })
@@ -113,19 +123,19 @@
       again = false
       await tick()
       const d = doc
-      const now = d && side
+      const now = d && onPage
       if (!now || !box) continue
       const canvases = box.querySelectorAll('canvas')
-      try {
-        for (const [i, p] of now.pages.entries()) {
-          if (again || doc !== d) break
-          const width = ownShape(p, now).w * (box.clientWidth || 560)
-          if (drawnAt.get(canvases[i]) === width) continue
+      for (const [i, p] of now.pages.entries()) {
+        if (again || doc !== d || !box) break
+        const width = ownShape(p, now).w * (box.clientWidth || 560)
+        if (drawnAt.get(canvases[i]) === width) continue
+        try {
           await d.render(p.page, canvases[i], width)
           drawnAt.set(canvases[i], width)
+        } catch {
+          if (doc === d) broken = new Set([...broken, p.page]) // otherwise another file was chosen, which cancels the drawing
         }
-      } catch {
-        if (doc === d) failed = true // otherwise another file was chosen, which cancels the drawing
       }
     } while (again)
     drawing = false
@@ -150,28 +160,30 @@
     {/if}
     {#if waiting}
       <button type="button" class="secondary sm" onclick={showLarge}>Show preview</button>
-    {:else if error}
-      <p role="alert" class="error">Couldn't show a preview. You can still print.</p>
     {:else}
-      {#if !ratio}<p class="muted" role="status">Loading preview…</p>{/if}
-      <div
-        class="sheet" class:gray={isGray(options.color_mode)} role="img" aria-label={caption}
-        style:--ratio={ratio} hidden={!ratio} bind:this={box}
-      >
-        {#if image}
-          <img
-            src={url} alt="" style={side && place(side.pages[0], side)}
-            onload={(e) => {
-              const img = e.currentTarget as HTMLImageElement
-              sizes = new Map([[1, { w: img.naturalWidth, h: img.naturalHeight }]])
-            }}
-            onerror={() => { failed = true }}
-          />
-        {:else if side}
-          {#each side.pages as p (p.page)}<canvas style={place(p, side)}></canvas>{/each}
-        {/if}
-      </div>
-      {#if ratio}
+      {#if error}
+        <p role="alert" class="error">Couldn't show a preview. You can still print.</p>
+      {:else}
+        {#if !ratio}<p class="muted" role="status">Loading preview…</p>{/if}
+        <div
+          class="sheet" class:gray={isGray(options.color_mode)} role="img" aria-label={caption}
+          style:--ratio={ratio} hidden={!ratio} bind:this={box}
+        >
+          {#if image}
+            <img
+              src={url} alt="" style={side && place(side.pages[0], side)}
+              onload={(e) => {
+                const img = e.currentTarget as HTMLImageElement
+                sizes = new Map([[1, { w: img.naturalWidth, h: img.naturalHeight }]])
+              }}
+              onerror={() => { failed = true }}
+            />
+          {:else if side}
+            {#each side.pages as p (p.page)}<canvas style={place(p, side)}></canvas>{/each}
+          {/if}
+        </div>
+      {/if}
+      {#if !failed && chosen.length && (ratio || broken.size)}
         <div class="pager">
           <button type="button" class="secondary sm" disabled={n <= 0} onclick={() => { at = n - 1 }}>Previous</button>
           <span aria-live="polite">{caption}</span>
