@@ -8,6 +8,14 @@ test('jobs switch from cards to a table at 1280px', () => {
   expect(css).not.toMatch(/767\.98px\) \{\s*table\.jobs/)
 })
 
+// The printer page's status line is a flex row; a table cell with that layout no longer fills its row.
+test("the jobs table's Status cell keeps its table layout", () => {
+  document.head.innerHTML = `<style>${css}</style>`
+  document.body.innerHTML = '<div class="status"></div><table class="jobs"><tbody><tr><td class="status"></td></tr></tbody></table>'
+  expect(getComputedStyle(document.querySelector('div.status')!).display).toBe('flex')
+  expect(getComputedStyle(document.querySelector('td.status')!).display).not.toBe('flex')
+})
+
 // Long printer names and usernames have no spaces to break at.
 test('every jobs cell may break long words', () => {
   expect(css).toMatch(/^table\.jobs td \{[^}]*overflow-wrap: anywhere/m)

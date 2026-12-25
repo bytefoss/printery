@@ -109,7 +109,7 @@ li.card { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
 .badge.stopped, .badge.offline { --dot: var(--danger); }
 
 /* Printer status line: state, problems, ink */
-.status { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .75rem; margin-top: .5rem; font-size: .8125rem; }
+div.status { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .75rem; margin-top: .5rem; font-size: .8125rem; }
 .reason { display: inline-flex; align-items: center; gap: .25rem; color: var(--muted-fg); }
 .reason.error { color: var(--danger); font-weight: 500; }
 .ink { display: flex; flex-wrap: wrap; gap: .25rem .75rem; list-style: none; margin: 0; padding: 0; flex-basis: 100%; }
