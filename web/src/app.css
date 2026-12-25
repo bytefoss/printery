@@ -247,6 +247,15 @@ a.top-user:hover, a.side-name:hover, a.side-name[aria-current='page'] { text-dec
 dialog.preview { width: min(40rem, calc(100vw - 2rem)); }
 .preview img, .preview-page canvas { display: block; max-width: 100%; margin: 0 auto; border: 1px solid var(--border); background: #fff; }
 .pager { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-top: .75rem; }
+.sheet-preview h2, .sheet-preview label { margin-top: 0; }
+.sheet-preview p { margin-top: .5rem; }
+/* Always white: it is paper. The height is capped so it can't fill a phone screen; --ratio is width / height */
+.sheet {
+  position: relative; overflow: hidden; margin: .75rem auto 0; background: #fff; outline: 1px solid var(--border);
+  width: min(100%, 60vh * var(--ratio)); aspect-ratio: var(--ratio);
+}
+.sheet canvas, .sheet img { position: absolute; }
+.sheet.gray { filter: grayscale(1); }
 .printer-warning { display: flex; align-items: center; gap: .375rem; margin: .5rem 0 0; }
 
 /* Scan page */

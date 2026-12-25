@@ -4,7 +4,7 @@ import PreviewDialog from './PreviewDialog.svelte'
 import { loadPdf } from '../lib/pdf'
 
 vi.mock('../lib/pdf', () => ({ loadPdf: vi.fn() }))
-const doc = { pages: 3, render: vi.fn(async () => {}), destroy: vi.fn() }
+const doc = { pages: 3, size: vi.fn(async () => ({ w: 595, h: 842 })), render: vi.fn(async () => {}), destroy: vi.fn() }
 
 let app: ReturnType<typeof mount> | undefined
 beforeEach(() => {
@@ -65,7 +65,7 @@ test('closing destroys the document', async () => {
 test('fast paging never renders twice at once', async () => {
   let busy = false
   const slow = {
-    pages: 3, destroy: vi.fn(),
+    pages: 3, size: doc.size, destroy: vi.fn(),
     render: vi.fn(async () => {
       if (busy) throw new Error('Cannot use the same canvas during multiple render() operations')
       busy = true

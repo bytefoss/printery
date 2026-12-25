@@ -1,7 +1,10 @@
 // The only file that touches pdf.js. Both the library and its worker load on the first
 // preview, as their own files, so they never weigh on the main bundle.
+import type { Size } from './sheets'
+
 export type PdfDoc = {
   pages: number
+  size(page: number): Promise<Size> // after the page's own rotation
   render(page: number, canvas: HTMLCanvasElement, cssWidth: number): Promise<void>
   destroy(): void
 }
@@ -13,6 +16,10 @@ export async function loadPdf(url: string): Promise<PdfDoc> {
   const doc = await task.promise
   return {
     pages: doc.numPages,
+    async size(n) {
+      const v = (await doc.getPage(n)).getViewport({ scale: 1 })
+      return { w: v.width, h: v.height }
+    },
     async render(n, canvas, cssWidth) {
       const page = await doc.getPage(n)
       const base = page.getViewport({ scale: 1 })
@@ -20,7 +27,6 @@ export async function loadPdf(url: string): Promise<PdfDoc> {
       const viewport = page.getViewport({ scale: (cssWidth / base.width) * ratio })
       canvas.width = Math.floor(viewport.width)
       canvas.height = Math.floor(viewport.height)
-      canvas.style.width = `${cssWidth}px`
       await page.render({ canvas, viewport }).promise
     },
     destroy: () => void task.destroy(),

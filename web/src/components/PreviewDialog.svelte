@@ -22,7 +22,9 @@
       do {
         again = false
         if (!doc || !canvas) return
-        await doc.render(page, canvas, Math.min(canvas.parentElement?.clientWidth || 560, 560))
+        const width = Math.min(canvas.parentElement?.clientWidth || 560, 560)
+        canvas.style.width = `${width}px`
+        await doc.render(page, canvas, width)
       } while (again)
     } catch {
       error = "Couldn't show a preview. You can still print."
