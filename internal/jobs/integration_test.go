@@ -45,8 +45,9 @@ func onePagePDF() []byte {
 	return []byte(out + fmt.Sprintf("trailer\n<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF\n", len(objs)+1, xref))
 }
 
-// Needs cupsd and ippeveprinter (container test target). NOT RUN on the Windows dev machine.
-func TestSubmitToDoneAndPrinterDown(t *testing.T) {
+// startCupsd runs the real cupsd with docker/cupsd.conf until the test ends.
+func startCupsd(t *testing.T) context.Context {
+	t.Helper()
 	conf, err := filepath.Abs("../../docker/cupsd.conf")
 	require.NoError(t, err)
 	sup := &cups.Supervisor{Socket: testSocket, Cmd: func() *exec.Cmd {
@@ -57,14 +58,15 @@ func TestSubmitToDoneAndPrinterDown(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(func() { cancel(); time.Sleep(time.Second) })
 	require.NoError(t, sup.Start(ctx))
+	return ctx
+}
 
-	startPrinter := func() *exec.Cmd {
-		pr := exec.Command("ippeveprinter", "-r", "off", "-p", "8631", "-f", "application/pdf", "Test Printer")
-		require.NoError(t, pr.Start())
-		t.Cleanup(func() { _ = pr.Process.Kill(); _ = pr.Wait() })
-		return pr
-	}
-	pr := startPrinter()
+// startPrinter runs a fake printer at ipp://localhost:8631/ipp/print.
+func startPrinter(t *testing.T) *exec.Cmd {
+	t.Helper()
+	pr := exec.Command("ippeveprinter", "-r", "off", "-p", "8631", "-f", "application/pdf", "Test Printer")
+	require.NoError(t, pr.Start())
+	t.Cleanup(func() { _ = pr.Process.Kill(); _ = pr.Wait() })
 	require.Eventually(t, func() bool {
 		c, err := net.DialTimeout("tcp", "127.0.0.1:8631", time.Second)
 		if err == nil {
@@ -72,6 +74,13 @@ func TestSubmitToDoneAndPrinterDown(t *testing.T) {
 		}
 		return err == nil
 	}, 10*time.Second, 200*time.Millisecond)
+	return pr
+}
+
+// Needs cupsd and ippeveprinter (container test target). NOT RUN on the Windows dev machine.
+func TestSubmitToDoneAndPrinterDown(t *testing.T) {
+	ctx := startCupsd(t)
+	pr := startPrinter(t)
 
 	d, err := db.Open(filepath.Join(t.TempDir(), "t.db"))
 	require.NoError(t, err)
@@ -121,7 +130,7 @@ func TestSubmitToDoneAndPrinterDown(t *testing.T) {
 	require.NoError(t, err)
 	wait(js[0].ID, 60*time.Second, func(j Job) bool { return j.State == "queued" && j.Reason == waitingReason })
 
-	pr = startPrinter()
+	pr = startPrinter(t)
 	wait(js[0].ID, 90*time.Second, func(j Job) bool { return j.State == "done" })
 
 	// Switched off halfway: ippeveprinter takes about ten seconds for a job.

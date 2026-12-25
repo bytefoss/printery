@@ -15,7 +15,7 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOARM=${TARGETVARIANT#v} go 
 
 FROM golang:1.26-trixie AS test
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends cups cups-client cups-filters cups-ipp-utils dbus avahi-daemon \
+    && apt-get install -y --no-install-recommends cups cups-client cups-filters cups-ipp-utils poppler-utils dbus avahi-daemon \
     && apt-get clean && find /var/lib/apt/lists -type f -delete
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -24,7 +24,8 @@ COPY . .
 RUN mkdir -p /run/cups /run/dbus && printf "ErrorLog stderr\nAccessLog /dev/null\nPageLog /dev/null\n" >> /etc/cups/cups-files.conf
 # -p 1: several packages start cupsd on the same socket
 # ippeveprinter does not start without Avahi
-CMD ["sh", "-c", "dbus-daemon --system --fork && avahi-daemon -D --no-chroot --no-drop-root && go test -tags integration -count=1 -p 1 ./..."]
+# -v: shows what TestSheetsMatchTheFilter measured, also when it passes
+CMD ["sh", "-c", "dbus-daemon --system --fork && avahi-daemon -D --no-chroot --no-drop-root && go test -v -tags integration -count=1 -p 1 ./..."]
 
 # Not older than Debian 13: the CUPS in 12 crashes when a printer is removed while it is still being set up.
 FROM debian:trixie-slim AS runtime

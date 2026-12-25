@@ -1,0 +1,176 @@
+[
+  {
+    "name": "A4 page",
+    "kind": "pdf",
+    "pages": [[595.276, 841.89]],
+    "options": {"media": "iso_a4_210x297mm"},
+    "sides": [
+      {"landscape": false, "words": [["A1", 0.25, 0.25], ["B1", 0.75, 0.75]]}
+    ]
+  },
+  {
+    "name": "landscape A4 page",
+    "kind": "pdf",
+    "pages": [[841.89, 595.276]],
+    "options": {"media": "iso_a4_210x297mm"},
+    "sides": [
+      {"landscape": true, "words": [["A1", 0.25, 0.25], ["B1", 0.75, 0.75]]}
+    ]
+  },
+  {
+    "name": "landscape A4 page, portrait chosen",
+    "kind": "pdf",
+    "pages": [[841.89, 595.276]],
+    "options": {"media": "iso_a4_210x297mm", "orientation": 3},
+    "sides": [
+      {"landscape": true, "words": [["A1", 0.25, 0.25], ["B1", 0.75, 0.75]]}
+    ]
+  },
+  {
+    "name": "A4 page, landscape chosen",
+    "kind": "pdf",
+    "pages": [[595.276, 841.89]],
+    "options": {"media": "iso_a4_210x297mm", "orientation": 4},
+    "sides": [
+      {"landscape": false, "words": [["A1", 0.25, 0.25], ["B1", 0.75, 0.75]]}
+    ]
+  },
+  {
+    "name": "A5 page keeps its size",
+    "kind": "pdf",
+    "pages": [[419.528, 595.276]],
+    "options": {"media": "iso_a4_210x297mm"},
+    "sides": [
+      {"landscape": false, "words": [["A1", 0.324, 0.323], ["B1", 0.676, 0.677]]}
+    ]
+  },
+  {
+    "name": "A5 page, fit to page",
+    "kind": "pdf",
+    "pages": [[419.528, 595.276]],
+    "options": {"media": "iso_a4_210x297mm", "fit_to_page": true},
+    "sides": [
+      {"landscape": false, "words": [["A1", 0.25, 0.25], ["B1", 0.75, 0.75]]}
+    ]
+  },
+  {
+    "name": "A3 page is fitted",
+    "kind": "pdf",
+    "pages": [[841.89, 1190.551]],
+    "options": {"media": "iso_a4_210x297mm"},
+    "sides": [
+      {"landscape": false, "words": [["A1", 0.25, 0.25], ["B1", 0.75, 0.75]]}
+    ]
+  },
+  {
+    "name": "A4 page on Letter is fitted",
+    "kind": "pdf",
+    "pages": [[595.276, 841.89]],
+    "options": {"media": "na_letter_8.5x11in"},
+    "sides": [
+      {"landscape": false, "words": [["A1", 0.271, 0.25], ["B1", 0.729, 0.75]]}
+    ]
+  },
+  {
+    "name": "five A4 pages, 2 per sheet",
+    "kind": "pdf",
+    "pages": [[595.276, 841.89], [595.276, 841.89], [595.276, 841.89], [595.276, 841.89], [595.276, 841.89]],
+    "options": {"media": "iso_a4_210x297mm", "number_up": 2},
+    "sides": [
+      {"landscape": true, "words": [["A1", 0.125, 0.25], ["B1", 0.375, 0.75], ["A2", 0.625, 0.25], ["B2", 0.875, 0.75]]},
+      {"landscape": true, "words": [["A3", 0.125, 0.25], ["B3", 0.375, 0.75], ["A4", 0.625, 0.25], ["B4", 0.875, 0.75]]},
+      {"landscape": true, "words": [["A5", 0.125, 0.25], ["B5", 0.375, 0.75]]}
+    ]
+  },
+  {
+    "name": "five A4 pages, 2 per sheet, landscape chosen",
+    "kind": "pdf",
+    "pages": [[595.276, 841.89], [595.276, 841.89], [595.276, 841.89], [595.276, 841.89], [595.276, 841.89]],
+    "options": {"media": "iso_a4_210x297mm", "number_up": 2, "orientation": 4},
+    "sides": [
+      {"landscape": false, "words": [["A1", 0.75, 0.125], ["B1", 0.25, 0.375], ["A2", 0.75, 0.625], ["B2", 0.25, 0.875]]},
+      {"landscape": false, "words": [["A3", 0.75, 0.125], ["B3", 0.25, 0.375], ["A4", 0.75, 0.625], ["B4", 0.25, 0.875]]},
+      {"landscape": false, "words": [["A5", 0.75, 0.125], ["B5", 0.25, 0.375]]}
+    ]
+  },
+  {
+    "name": "five A4 pages, 4 per sheet",
+    "kind": "pdf",
+    "pages": [[595.276, 841.89], [595.276, 841.89], [595.276, 841.89], [595.276, 841.89], [595.276, 841.89]],
+    "options": {"media": "iso_a4_210x297mm", "number_up": 4},
+    "sides": [
+      {"landscape": false, "words": [["A1", 0.125, 0.125], ["B1", 0.375, 0.375], ["A2", 0.625, 0.125], ["B2", 0.875, 0.375], ["A3", 0.125, 0.625], ["B3", 0.375, 0.875], ["A4", 0.625, 0.625], ["B4", 0.875, 0.875]]},
+      {"landscape": false, "words": [["A5", 0.125, 0.125], ["B5", 0.375, 0.375]]}
+    ]
+  },
+  {
+    "name": "two landscape A4 pages, 2 per sheet",
+    "kind": "pdf",
+    "pages": [[841.89, 595.276], [841.89, 595.276]],
+    "options": {"media": "iso_a4_210x297mm", "number_up": 2},
+    "sides": [
+      {"landscape": true, "words": [["A1", 0.375, 0.25], ["B1", 0.125, 0.75], ["A2", 0.875, 0.25], ["B2", 0.625, 0.75]]}
+    ]
+  },
+  {
+    "name": "six A4 pages, 6 per sheet",
+    "kind": "pdf",
+    "pages": [[595.276, 841.89], [595.276, 841.89], [595.276, 841.89], [595.276, 841.89], [595.276, 841.89], [595.276, 841.89]],
+    "options": {"media": "iso_a4_210x297mm", "number_up": 6},
+    "sides": [
+      {"landscape": true, "words": [["A1", 0.104, 0.125], ["B1", 0.229, 0.375], ["A2", 0.438, 0.125], ["B2", 0.563, 0.375], ["A3", 0.771, 0.125], ["B3", 0.896, 0.375], ["A4", 0.104, 0.625], ["B4", 0.229, 0.875], ["A5", 0.438, 0.625], ["B5", 0.563, 0.875], ["A6", 0.771, 0.625], ["B6", 0.896, 0.875]]}
+    ]
+  },
+  {
+    "name": "two A5 pages, 2 per sheet, keep their size on A4 before shrinking",
+    "kind": "pdf",
+    "pages": [[419.528, 595.276], [419.528, 595.276]],
+    "options": {"media": "iso_a4_210x297mm", "number_up": 2},
+    "sides": [
+      {"landscape": true, "words": [["A1", 0.162, 0.323], ["B1", 0.338, 0.677], ["A2", 0.662, 0.323], ["B2", 0.838, 0.677]]}
+    ]
+  },
+  {
+    "name": "two A5 pages, 2 per sheet, fit to page",
+    "kind": "pdf",
+    "pages": [[419.528, 595.276], [419.528, 595.276]],
+    "options": {"media": "iso_a4_210x297mm", "number_up": 2, "fit_to_page": true},
+    "sides": [
+      {"landscape": true, "words": [["A1", 0.125, 0.25], ["B1", 0.375, 0.75], ["A2", 0.625, 0.25], ["B2", 0.875, 0.75]]}
+    ]
+  },
+  {
+    "name": "an A4 page and a landscape A4 page",
+    "kind": "pdf",
+    "pages": [[595.276, 841.89], [841.89, 595.276]],
+    "options": {"media": "iso_a4_210x297mm"},
+    "sides": [
+      {"landscape": false, "words": [["A1", 0.25, 0.25], ["B1", 0.75, 0.75]]},
+      {"landscape": true, "words": [["A2", 0.25, 0.25], ["B2", 0.75, 0.75]]}
+    ]
+  },
+  {
+    "name": "pages 2-5 of five A4 pages, 2 per sheet",
+    "kind": "pdf",
+    "pages": [[595.276, 841.89], [595.276, 841.89], [595.276, 841.89], [595.276, 841.89], [595.276, 841.89]],
+    "options": {"media": "iso_a4_210x297mm", "number_up": 2, "page_ranges": "2-5"},
+    "sides": [
+      {"landscape": true, "words": [["A2", 0.125, 0.25], ["B2", 0.375, 0.75], ["A3", 0.625, 0.25], ["B3", 0.875, 0.75]]},
+      {"landscape": true, "words": [["A4", 0.125, 0.25], ["B4", 0.375, 0.75], ["A5", 0.625, 0.25], ["B5", 0.875, 0.75]]}
+    ]
+  },
+  {
+    "name": "wide photo",
+    "kind": "png",
+    "pages": [[600, 300]],
+    "options": {"media": "iso_a4_210x297mm"},
+    "sides": [{"landscape": true}]
+  },
+  {
+    "name": "wide photo, portrait chosen",
+    "kind": "png",
+    "pages": [[600, 300]],
+    "options": {"media": "iso_a4_210x297mm", "orientation": 3},
+    "sides": [{"landscape": false}]
+  }
+]
