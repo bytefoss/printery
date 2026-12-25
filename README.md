@@ -8,13 +8,14 @@ Open it from your phone or laptop, upload a file, pick the printer's options and
 ![The Devices page on a computer: two printers with their status, ink levels and actions](docs/images/devices.png)
 
 <p>
-  <img src="docs/images/phone-print.png" width="280" alt="The Print page on a phone, with a file chosen and the printer's options">
+  <img src="docs/images/phone-print.png" width="280" alt="The Print page on a phone, with the printer's options and a preview of two pages on one sheet">
   <img src="docs/images/phone-jobs.png" width="280" alt="The Jobs page on a phone, with printing, waiting and finished jobs">
 </p>
 
 ## Features
 
 - **Print from any browser:** PDF, JPEG, PNG and text, with the options your printer really has.
+- **Preview** of the sheets that will come out, updated as you change the options.
 - **No drivers** for network printers that speak IPP Everywhere / AirPrint. Most are found automatically.
 - **Scan** from network scanners and multifunction printers to PDF, JPEG or PNG.
 - **Works like an app on your phone:** install it (over HTTPS), share files to it from Android, or take a photo of a page.

@@ -2,9 +2,12 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { mount, unmount, tick } from 'svelte'
 import Print from './Print.svelte'
 import { route } from '../lib/router'
+import { loadPdf } from '../lib/pdf'
 import manifest from '../../public/manifest.webmanifest?raw'
 
-vi.mock('../lib/pdf', () => ({ loadPdf: vi.fn(async () => ({ pages: 3, render: vi.fn(async () => {}), destroy: vi.fn() })) }))
+vi.mock('../lib/pdf', () => ({ loadPdf: vi.fn(async () => ({
+  pages: 3, size: vi.fn(async () => ({ w: 595, h: 842 })), render: vi.fn(async () => {}), destroy: vi.fn(),
+})) }))
 
 const reply = (status: number, body?: unknown) => new Response(JSON.stringify(body), { status })
 const caps = {
@@ -47,6 +50,7 @@ let office = false
 let status: unknown = null
 beforeEach(() => {
   localStorage.clear()
+  vi.mocked(loadPdf).mockClear()
   quota = { limit: null, used: 0 }
   jobsReply = [201, []]
   office = false
@@ -74,6 +78,9 @@ async function open(...names: string[]) {
   app = mount(Print, { target: document.body })
   await vi.waitFor(() => expect(document.body.querySelector('select#printer')).toBeTruthy())
   await vi.waitFor(() => expect(document.body.querySelector('select#color_mode')).toBeTruthy())
+  add(...names)
+}
+function add(...names: string[]) {
   const input = document.body.querySelector('input[type=file]') as HTMLInputElement
   Object.defineProperty(input, 'files', { value: names.map((n) => new File(['x'], n)), configurable: true })
   input.dispatchEvent(new Event('change', { bubbles: true }))
@@ -156,15 +163,60 @@ test('quota 403 shows the server message', async () => {
   expect(location.hash).toBe('#/print')
 })
 
-test('each ready file has a Preview button that opens the dialog', async () => {
+const preview = () => document.body.querySelector('.sheet-preview')?.textContent?.replace(/\s+/g, ' ')
+const previews = (t: string) => vi.waitFor(() => expect(preview()).toContain(t))
+const type = (id: string, value: string) => {
+  const el = document.body.querySelector('#' + id) as HTMLInputElement
+  el.value = value
+  el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }))
+}
+
+test('the preview follows the options and leaves with the file', async () => {
+  await open()
+  expect(preview()).toBeUndefined()
+  add('good.pdf')
+  await previews('Sheet 1 of 3')
+  type('page-ranges', '2')
+  await previews('Sheet 1 of 1')
+  type('page-ranges', '3-')
+  type('copies', '2') // the other options still count while a range is half typed
+  await previews('1 page on 1 sheet, 2 copies: 2 sheets')
+  expect(preview()).toContain('Sheet 1 of 1')
+  expect(printBtn().disabled).toBe(true)
+  ;(document.body.querySelector('button[aria-label="Remove good.pdf"]') as HTMLButtonElement).click()
+  await vi.waitFor(() => expect(preview()).toBeUndefined())
+})
+
+test('a second file does not load the preview again, and removing the first moves on', async () => {
   await open('good.pdf')
-  const preview = await vi.waitFor(() => {
-    const b = document.body.querySelector('button[aria-label="Preview good.pdf"]') as HTMLButtonElement
-    expect(b).toBeTruthy()
-    return b
+  await previews('Sheet 1 of 3')
+  add('report.pdf')
+  await previews('report.pdf')
+  await previews('Sheet 1 of 3')
+  expect(loadPdf).toHaveBeenCalledTimes(1)
+  ;(document.body.querySelector('button[aria-label="Remove good.pdf"]') as HTMLButtonElement).click()
+  await vi.waitFor(() => expect(loadPdf).toHaveBeenLastCalledWith('/api/v1/files/f2/content'))
+  await previews('Sheet 1 of 3')
+})
+
+test('another printer starts the preview with its own options', async () => {
+  const known = f.getMockImplementation()!
+  let answer = (_: Response) => {}
+  f.mockImplementation(async (url: string, init: RequestInit) => {
+    if (url.endsWith('/printers')) return reply(200, [printer, { ...printer, id: 'p2', name: 'Hall' }])
+    if (url.endsWith('/printers/p2')) return new Promise((r) => { answer = r })
+    return known(url, init)
   })
-  preview.click()
-  await vi.waitFor(() => expect(document.body.querySelector('dialog[open]')?.textContent).toContain('Page 1 of 3'))
+  localStorage.setItem('printery.opts.p2', JSON.stringify({ copies: 3 }))
+  await open('good.pdf')
+  await previews('Sheet 1 of 3')
+  type('page-ranges', '2')
+  await previews('Sheet 1 of 1')
+  type('page-ranges', '3-')
+  type('printer', 'p2')
+  await previews('Sheet 1 of 3') // its options aren't known yet: it would print with its defaults
+  answer(reply(200, { ...printer, id: 'p2' }))
+  await previews('3 pages on 3 sheets, 3 copies: 9 sheets')
 })
 
 test('office files are accepted when the server has the full image', async () => {

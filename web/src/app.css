@@ -243,9 +243,12 @@ a.top-user, a.side-name { color: inherit; text-decoration: none; }
 a.top-user:hover, a.side-name:hover, a.side-name[aria-current='page'] { text-decoration: underline; }
 .quota-left { margin: .5rem 0 0; text-align: right; font-size: .875rem; }
 
-/* Page preview */
-dialog.preview { width: min(40rem, calc(100vw - 2rem)); }
-.preview img, .preview-page canvas { display: block; max-width: 100%; margin: 0 auto; border: 1px solid var(--border); background: #fff; }
+/* Sheet preview, beside the options when there is room */
+.sheet-preview { margin-top: 1rem; }
+@media (min-width: 1024px) {
+  .print-cols { display: flex; align-items: flex-start; gap: 1rem; }
+  .print-cols > * { flex: 1; min-width: 0; }
+}
 .pager { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-top: .75rem; }
 .sheet-preview h2, .sheet-preview label { margin-top: 0; }
 .sheet-preview p { margin-top: .5rem; }

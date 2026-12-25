@@ -54,6 +54,17 @@ the job fails, and you see CUPS's own message. **Remove** goes back to the drive
 
 Everyone sees their own jobs; admins can see all of them.
 
+### Preview
+
+Once a file is uploaded, the Print page shows the sheets that will come out, one side at a time, and
+how many sheets that is. It follows the options as you change them: page range, copies, two-sided,
+paper size, orientation, pages per sheet, black and white and fit to page. With several files, pick
+the one to look at under **File**. Files over 10 MB are shown only after you press **Show preview**,
+to save time and mobile data.
+
+The paper can differ a little, because the printer may shift or scale pages slightly. Some printers
+lay out photos themselves, so a photo may differ more.
+
 ## Scanning
 
 Scanners that speak eSCL (also called AirScan or "driverless scanning") work without a driver;

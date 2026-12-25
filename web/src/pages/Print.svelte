@@ -7,7 +7,7 @@
   import { lastPrinter, loadOpts, saveLastPrinter, saveOpts } from '../lib/printPrefs'
   import type { Capabilities, Options } from '../lib/jobsStream'
   import PrintOptions from '../components/PrintOptions.svelte'
-  import PreviewDialog from '../components/PreviewDialog.svelte'
+  import SheetPreview from '../components/SheetPreview.svelte'
   import Icon from '../components/Icon.svelte'
   import type { Status } from '../components/PrinterStatus.svelte'
   import { loadMe, type Me } from '../lib/me'
@@ -38,8 +38,6 @@
   let quota = $state<Me['quota'] | null>(null)
   let office = $state(false)
   let warning = $state('')
-  let previewing = $state<Uploaded | null>(null)
-  let previewOpener: HTMLElement | null = null
   const left = $derived(quota?.limit == null ? null : Math.max(0, quota.limit - quota.used))
   let nextKey = 0
   const uploads = new Map<number, AbortController>() // in-flight uploads, aborted on Remove and unmount
@@ -128,6 +126,8 @@
     checkRanges(opts.page_ranges ?? '', ready.map((i) => ({ name: i.file!.name, pages: i.file!.pages })), opts.copies),
   )
   const rangeBad = $derived('error' in checked)
+  let goodRange = $state<string>() // the last valid one: the preview keeps it while another is half typed
+  $effect(() => { if (!rangeBad) goodRange = opts.page_ranges })
   const total = $derived('total' in checked ? checked.total : 0)
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
   const label = $derived(
@@ -204,16 +204,13 @@
                 <progress aria-label={`Uploading ${it.name}`} max="1" value={it.progress}></progress>
               {/if}
             </div>
-            {#if it.file}
-              <button type="button" class="ghost" aria-label={`Preview ${it.file.name}`}
-                onclick={(e) => { previewOpener = e.currentTarget; previewing = it.file! }}><Icon name="eye" size={18} /></button>
-            {/if}
             <button type="button" class="ghost" aria-label={`Remove ${it.name}`} onclick={() => removeItem(it.key)}><Icon name="x" size={18} /></button>
           </li>
         {/each}
       </ul>
     {/if}
 
+    <div class="print-cols">
     <div class="card settings">
     <label for="printer">Printer</label>
     <select id="printer" value={printerId} onchange={(e) => pickPrinter(e.currentTarget.value)}>
@@ -232,13 +229,12 @@
     {/if}
 
     </div>
+    <!-- without known options it prints with the printer's defaults, see submit -->
+    <SheetPreview files={ready.map((i) => i.file!)} options={caps ? { ...opts, page_ranges: goodRange } : {}} capabilities={caps} />
+    </div>
 
     {#if submitError}<p role="alert" class="error">{submitError}</p>{/if}
     <button class="print" disabled={busy || uploading || ready.length === 0 || rangeBad || !printerId}>{label}</button>
     {#if left != null}<p class="muted quota-left">{left === 1 ? "1 page" : `${left} pages`} left this month</p>{/if}
   </form>
-{/if}
-
-{#if previewing}
-  <PreviewDialog file={previewing} onclose={() => { previewing = null; previewOpener?.focus() }} />
 {/if}

@@ -31,6 +31,12 @@ test('setup, log in, upload and print', async ({ page }) => {
 
   await page.goto('/#/print')
   await page.locator('#files').setInputFiles(pdf)
+  const preview = page.getByRole('region', { name: 'Preview' })
+  await expect(preview.getByRole('img', { name: 'Sheet 1 of 1' })).toBeVisible()
+  await expect(preview).toContainText('1 page on 1 sheet')
+  await page.getByLabel('Copies', { exact: true }).fill('2') // the fake printer offers no pages per sheet
+  await expect(preview).toContainText('1 page on 1 sheet, 2 copies: 2 sheets')
+  await page.getByLabel('Copies', { exact: true }).fill('1')
   await page.getByRole('button', { name: /^Print 1 file/ }).click()
 
   await expect(page).toHaveURL(/#\/jobs$/, { timeout: 30_000 })

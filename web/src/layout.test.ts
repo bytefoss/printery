@@ -16,6 +16,12 @@ test("the jobs table's Status cell keeps its table layout", () => {
   expect(getComputedStyle(document.querySelector('td.status')!).display).not.toBe('flex')
 })
 
+// Beside the sidebar two columns only fit from 1024px wide. One card alone keeps the full width, hence flex.
+test('the preview stands beside the options only from 1024px', () => {
+  expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*\.print-cols \{ display: flex/)
+  expect(css.match(/\.print-cols \{/g)).toHaveLength(1)
+})
+
 // Long printer names and usernames have no spaces to break at.
 test('every jobs cell may break long words', () => {
   expect(css).toMatch(/^table\.jobs td \{[^}]*overflow-wrap: anywhere/m)
