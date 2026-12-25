@@ -35,26 +35,29 @@ zoom, the camera's rotation mark in photos when an orientation is chosen by hand
 - Count: `5 pages on 3 sheets`; with copies `5 pages on 3 sheets, 2 copies: 6 sheets`. The same rule as the quota.
 - With several files, a **File** list above the sheet chooses one.
 - Always: `The printer may shift or scale pages slightly.`
-- When a page is bigger than the paper and won't be scaled: nothing special, the sheet shows it cut off.
+- A page bigger than the paper is shown shrunk to fit, because that is what prints.
 - If orientation is chosen but changes nothing for this file: `Pages are turned to fit the paper, so this file prints the same way.`
 - Files over 10 MB aren't loaded by themselves (phones, tunnels): a **Show preview** button loads them.
 - Unknown or unreadable: `Couldn't show a preview. You can still print.` A bad page range keeps the last good preview.
 
 ## 5. Rules for the sheets
 
-Read from cups-filters 1.28.17, the version in Debian 13 (`pdftopdf`, `imagetopdf`). A test measures them against the
-real filter; **where the measurement differs, the measurement wins.**
+Read from cups-filters 1.28.17, the version in Debian 13 (`pdftopdf`, `imagetopdf`), and measured against the real filter
+on 2026-12-25 (`internal/jobs/testdata/sheets.json`, 19 cases). The printer's margins are left out: they moved things by
+at most 0.016 of a side.
 
 PDF, text, Office:
 1. One page per sheet: the sheet is turned to suit each page, whatever orientation is chosen.
-2. Size: with "Fit to page" a page grows or shrinks to the paper. Without it, pages keep their real size, centred and
-   cut off at the edge, unless any page is over 2 % bigger than the paper both ways round; then all are fitted.
+2. Size: with "Fit to page" a page grows or shrinks to the paper, keeping its shape, centred. Without it, pages keep their
+   real size, centred, unless any chosen page is over 2 % bigger than the paper both ways round; then all are fitted.
 3. Several per sheet: columns × rows are 2: 2×1, 3: 3×1, 4: 2×2, 6: 3×2, 8: 4×2, 9: 3×3, 10: 5×2, 12: 3×4, 15: 5×3,
    16: 4×4. The sheet lies on its side for 2, 3, 6, 8, 10 and 15. Choosing a landscape orientation swaps columns and
-   rows and turns the sheet the other way. Pages are fitted to their cell, left to right, then down; a page whose shape
-   doesn't match the chosen orientation (portrait if none) is turned sideways.
+   rows and turns the sheet the other way. Each page is first put on a whole sheet by rule 2, and that sheet is shrunk
+   into its cell, centred: so small pages stay small unless "Fit to page" is on. Order is left to right, then down. A
+   page whose shape doesn't match the chosen orientation (portrait if none) is turned a quarter clockwise.
 
 Photos: always alone on a sheet, fitted to the paper; the sheet is turned to suit the photo unless an orientation is chosen.
+A printer that accepts JPEG or PNG itself lays the photo out on its own, so there the preview is a close guess.
 
 Black and white: every colour mode named monochrome or bi-level is shown in grey.
 
@@ -62,7 +65,7 @@ Paper: `media`, else the printer's `media_default`. A size that can't be read fr
 
 ## 6. The fix to printing
 
-`pdftopdf` applies `page-ranges` after putting pages on sheets. So pages 3-4 with 2 per sheet print sheets 3 and 4, which
+Measured: `pdftopdf` applies `page-ranges` after putting pages on sheets. So pages 3-4 with 2 per sheet print sheets 3 and 4, which
 are pages 5 to 8. Printery's page check and quota already assume pages of the document, which is also what people mean.
 
 So when more than one page per sheet and a range are both chosen, and the file isn't a photo, the server cuts the chosen
