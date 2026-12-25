@@ -1,15 +1,28 @@
 // Mirrors internal/jobs/options.go ParseRanges; the server stays the authority.
 export type FileInfo = { name: string; pages: number }
 
-const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
+export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
 
-// Distinct pages selected by s ("" = all of `pages`). pages 0 = unknown: syntax only.
-export function rangeCount(s: string, pages: number, name = ''): { count: number } | { error: string } {
-  const parts = s.trim().split(',').map((part) => {
+const split = (s: string) =>
+  s.trim().split(',').map((part) => {
     const [lo, ...rest] = part.split('-')
     const hi = rest.join('-') // Go's Cut splits on the first "-" only
     return { raw: part.trim(), lo: lo.trim(), hi: hi.trim(), isRange: rest.length > 0 }
   })
+
+// The pages a valid s selects out of `pages`, ascending and distinct.
+export function selectedPages(s: string, pages: number): number[] {
+  if (s.trim() === '') return Array.from({ length: pages }, (_, i) => i + 1)
+  const set = new Set<number>()
+  for (const p of split(s)) {
+    for (let n = Number(p.lo); n <= Number(p.isRange ? p.hi : p.lo); n++) set.add(n)
+  }
+  return [...set].sort((a, b) => a - b)
+}
+
+// Distinct pages selected by s ("" = all of `pages`). pages 0 = unknown: syntax only.
+export function rangeCount(s: string, pages: number, name = ''): { count: number } | { error: string } {
+  const parts = split(s)
   const bad = (p: string) => ({ error: `"${p}" is not a page or range like 3 or 2-5` })
   for (const p of parts) if (/\s/.test(p.lo + p.hi)) return bad(p.raw) // no spaces between digits
   if (parts.length === 1 && parts[0].lo === '' && !parts[0].isRange) return { count: pages }
