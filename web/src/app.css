@@ -248,6 +248,7 @@ a.top-user:hover, a.side-name:hover, a.side-name[aria-current='page'] { text-dec
 @media (min-width: 1024px) {
   .print-cols { display: flex; align-items: flex-start; gap: 1rem; }
   .print-cols > * { flex: 1; min-width: 0; }
+  .print-cols .sheet-preview { position: sticky; top: 1rem; }
 }
 .pager { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-top: .75rem; }
 .sheet-preview h2, .sheet-preview label { margin-top: 0; }

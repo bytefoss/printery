@@ -20,6 +20,7 @@ test("the jobs table's Status cell keeps its table layout", () => {
 test('the preview stands beside the options only from 1024px', () => {
   expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*\.print-cols \{ display: flex/)
   expect(css.match(/\.print-cols \{/g)).toHaveLength(1)
+  expect(css).toMatch(/^  \.print-cols \.sheet-preview \{ position: sticky/m) // indented: inside the media query
 })
 
 // Long printer names and usernames have no spaces to break at.

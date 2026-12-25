@@ -122,12 +122,13 @@
 
   const ready = $derived(items.filter((i) => i.file))
   const uploading = $derived(items.some((i) => !i.file && !i.error))
-  const checked = $derived(
-    checkRanges(opts.page_ranges ?? '', ready.map((i) => ({ name: i.file!.name, pages: i.file!.pages })), opts.copies),
-  )
+  const lengths = $derived(ready.map((i) => ({ name: i.file!.name, pages: i.file!.pages })))
+  const checked = $derived(checkRanges(opts.page_ranges ?? '', lengths, opts.copies))
   const rangeBad = $derived('error' in checked)
   let goodRange = $state<string>() // the last valid one: the preview keeps it while another is half typed
   $effect(() => { if (!rangeBad) goodRange = opts.page_ranges })
+  // files that came later may not have those pages: then the preview shows them all
+  const previewRange = $derived('error' in checkRanges(goodRange ?? '', lengths) ? undefined : goodRange)
   const total = $derived('total' in checked ? checked.total : 0)
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`
   const label = $derived(
@@ -223,14 +224,14 @@
     {:else if capsLoading}
       <p class="muted">Loading options…</p>
     {:else if caps}
-      <PrintOptions capabilities={caps} pages={ready.map((i) => ({ name: i.file!.name, pages: i.file!.pages }))} bind:value={opts} />
+      <PrintOptions capabilities={caps} pages={lengths} bind:value={opts} />
     {:else if printerId}
       <p class="muted" role="status">Couldn't read this printer's options. It will print with its defaults.</p>
     {/if}
 
     </div>
     <!-- without known options it prints with the printer's defaults, see submit -->
-    <SheetPreview files={ready.map((i) => i.file!)} options={caps ? { ...opts, page_ranges: goodRange } : {}} capabilities={caps} />
+    <SheetPreview files={ready.map((i) => i.file!)} options={caps ? { ...opts, page_ranges: previewRange } : {}} capabilities={caps} />
     </div>
 
     {#if submitError}<p role="alert" class="error">{submitError}</p>{/if}

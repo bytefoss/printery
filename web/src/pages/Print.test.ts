@@ -21,6 +21,7 @@ const printer = { id: 'p1', name: 'Office', host: 'h', capabilities: caps }
 const replies: Record<string, [number, unknown]> = {
   'good.pdf': [201, [{ id: 'f1', name: 'good.pdf', kind: 'pdf', pages: 3, size: 10 }]],
   'report.pdf': [201, [{ id: 'f2', name: 'report.pdf', kind: 'pdf', pages: 3, size: 10 }]],
+  'long.pdf': [201, [{ id: 'f4', name: 'long.pdf', kind: 'pdf', pages: 10, size: 10 }]],
   'bad.pdf': [415, { error: 'bad.pdf: not a PDF, JPEG, PNG or text file' }],
 }
 class FakeXHR {
@@ -197,6 +198,31 @@ test('a second file does not load the preview again, and removing the first move
   ;(document.body.querySelector('button[aria-label="Remove good.pdf"]') as HTMLButtonElement).click()
   await vi.waitFor(() => expect(loadPdf).toHaveBeenLastCalledWith('/api/v1/files/f2/content'))
   await previews('Sheet 1 of 3')
+})
+
+test('a range typed before the upload that the file does not have shows all pages', async () => {
+  await open()
+  type('page-ranges', '5-6')
+  await tick()
+  add('good.pdf')
+  await previews('3 pages on 3 sheets')
+  expect(preview()).not.toContain('You can still print')
+  expect(printBtn().disabled).toBe(true)
+})
+
+test('a shorter file added after a good range shows all pages', async () => {
+  const doc = await loadPdf('')
+  vi.mocked(loadPdf).mockResolvedValueOnce({ ...doc, pages: 10 })
+  await open('long.pdf')
+  await previews('10 pages on 10 sheets')
+  type('page-ranges', '5-6')
+  await previews('2 pages on 2 sheets')
+  add('good.pdf')
+  await previews('10 pages on 10 sheets')
+  type('preview-file', 'f1')
+  await previews('3 pages on 3 sheets')
+  expect(preview()).not.toContain('You can still print')
+  expect(printBtn().disabled).toBe(true)
 })
 
 test('another printer starts the preview with its own options', async () => {
